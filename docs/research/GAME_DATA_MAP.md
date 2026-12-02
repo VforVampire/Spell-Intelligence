@@ -61,3 +61,7 @@ The SI-T006 controlled launch observed a valid clock stream with the HUD hidden 
 SI-T006-R01 later validated visible elapsed-time presentation in two solo runs. Its native top-center countdown was OBSERVED during an active objective.
 
 VERIFIED on build 27031902, the wave iterator uses the configuration's nominal duration divided by its selected cycle list count. Objective selection occurs at wave start. Side-objective candidate indices are 3, 7, 11 and 15, with final-wave boss precedence. The determiner can use unlocked state, cooldowns, party weights and RNG. The active objective panel consumes the concrete timer's remaining seconds. Objective receiver acquisition and the getter chain still require scoped runtime validation. Future objective onset remains **D. UNKNOWN**. [Method and binding evidence](OBJECTIVE_TIMING.md)
+
+## SI-T008 enemy and defense evidence
+
+On build 27031902, VERIFIED static evidence separates configured enemy HP from the synchronized maximum and current HP written on owner initialization. The enemy registry and health link are candidate reads with spawn, receiver and run gates. Ordinary contact damage is stored in a source-side payload. The inspected projectile path computes its payload at hit time. The player's armor stage is a verified part of a broader hit-specific mitigation and removal sequence. Per-prefab values, runtime binding behavior and comprehensive enemy coverage remain open. [Enemy acquisition and scaling](ENEMY_INTELLIGENCE.md)
