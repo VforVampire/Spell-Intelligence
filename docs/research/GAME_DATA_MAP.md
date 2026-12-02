@@ -41,3 +41,7 @@ Management supplied BrigadeDps as an additional external mission-clock lead. It 
 | Feasibility and validation | Elapsed display remains LIKELY. The concrete read is VERIFIED statically for these fingerprints. Pause, upgrade screens and second-run reset have no runtime observations. Implementation has not started. |
 
 [Build evidence, native mapping and limitations](../reports/SI-TR-003.md)
+
+## SI-T004 interop confirmation
+
+Generated Runtime.dll for build 27031902 exposes the concrete RunManager, both System.Single clock getters and the generic singleton Instance binding. IRunManager is a separate generated wrapper. The menu-only launch exercised loader startup and interop generation. Runtime clock semantics and objective countdown remain at their prior evidence levels. [Bootstrap and binding report](../reports/SI-TR-004.md)

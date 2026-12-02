@@ -33,3 +33,13 @@ The local helper uses Python 3.14.5, the standard library and Capstone 4.0 from 
 3. Disassemble the selected target in x86-64 mode. For a leaf getter, follow the entry through the return. For longer methods inspect branches and direct call targets. Match field operands against the reconstructed offsets. Resolve direct calls through the appropriate image's method-pointer table. Scope all conclusions to the concrete implementation and build.
 
 Local tool files, native dependencies and generated declarations are excluded by `local/`. Nothing from the game or reconstructed declarations is needed in Git. On a changed build, re-establish metadata layout, registration, tokens, method mapping, field layout and semantics.
+
+## Portable inspection helper
+
+The project-authored helper takes explicit game and Capstone paths. Use Python 3.14.5 (x64) and Capstone 4.0 from the hash-verified Cpp2IL Windows bundle. The build fingerprints are required by the helper. The repository contains the script under tools. Use the verified copy at `%LOCALAPPDATA%/SpellIntelligence/Analysis` for current local work. The prior OneDrive workspace copy remains pending separate cleanup approval. The SI-T003 commands above describe the historical run.
+
+```powershell
+python tools/inspect_clock.py --game-root $gameRoot --capstone $capstoneDll RunManager.GetCurrentRunTimeInSeconds RunManager.GetCurrentCycleTimeInSeconds
+```
+
+[Artifact isolation and loader preflight](LOADER_ENVIRONMENT.md)

@@ -14,3 +14,4 @@
 | Runtime validation | Not started | Requires separate authorization. |
 | Loader, SDK, interop, and integration | Open | The local build uses x64 IL2CPP. Loader/profile compatibility and the target framework remain open. |
 | SI-T003 | ACCEPTED, 97/100 | [Offline technical report](reports/SI-TR-003.md). SI-AR-003 and the owner authorization in SI-T004 record acceptance. The concrete getter is a candidate for a supported interop read. Loader bootstrap requires separate approval. |
+| SI-T004 | ACCEPTED, 95/100 | SI-AR-004 and SI-T005 record owner acceptance of the [loader test](reports/SI-TR-004.md). The pinned archive and isolated artifact copy were verified. Unity base libraries were verified and cached. Loader-only menu launch, build-matched bindings and rollback verified. Runtime clock validation remains unstarted. |
