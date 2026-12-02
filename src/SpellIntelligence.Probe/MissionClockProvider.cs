@@ -11,6 +11,7 @@ internal sealed class MissionClockProvider
     private RunIdentity? activeRun;
     private long lifecycle;
     public ClockSnapshot Snapshot { get; private set; }
+    internal RunIdentity? ActiveRun => activeRun;
 
     public ClockSnapshot Sample(long timestamp, Func<ClockReading> read)
     {

@@ -17,6 +17,7 @@ public sealed class ClockProbeComponent : MonoBehaviour
     private readonly MissionClockProvider provider = new();
     private readonly SampleCadence cadence = new((Stopwatch.Frequency + 3) / 4);
     private HudDiagnostics? diagnostics;
+    private EnemyProbe? enemyProbe;
     private readonly Func<ClockReading> read = ReadClock;
     private ManualLogSource? log;
     private int unityThread;
@@ -24,12 +25,23 @@ public sealed class ClockProbeComponent : MonoBehaviour
 
     public ClockProbeComponent(IntPtr pointer) : base(pointer) { }
 
-    internal void Configure(ManualLogSource logger, HudDiagnostics? recorder, bool hidden)
+    internal void Configure(ManualLogSource logger, HudDiagnostics? recorder, bool hidden, string? enemyDirectory)
     {
         log = logger;
         diagnostics = recorder;
         hideHud = hidden;
         unityThread = Environment.CurrentManagedThreadId;
+        if (enemyDirectory is not null)
+        {
+            try
+            {
+                enemyProbe = new EnemyProbe(enemyDirectory);
+            }
+            catch (Exception error)
+            {
+                logger.LogError($"Enemy probe initialization failed ({error.GetType().Name}).");
+            }
+        }
     }
 
     private void Update()
@@ -88,6 +100,7 @@ public sealed class ClockProbeComponent : MonoBehaviour
             stopped = true;
             log.LogError($"Clock probe stopped ({snapshot.Reason}).");
         }
+        enemyProbe?.Observe(now, snapshot, provider.ActiveRun);
     }
 
     private static ClockReading ReadClock()
@@ -147,6 +160,17 @@ public sealed class ClockProbeComponent : MonoBehaviour
         stopped = true;
         provider.Clear(Stopwatch.GetTimestamp());
         presentation.Apply(provider.Snapshot);
+        if (enemyProbe is not null && Environment.CurrentManagedThreadId == unityThread)
+        {
+            try
+            {
+                enemyProbe.Export(Stopwatch.GetTimestamp());
+            }
+            catch (Exception error)
+            {
+                log?.LogError($"Enemy diagnostic export failed ({error.GetType().Name}).");
+            }
+        }
         if (log is null || diagnostics is null)
             return;
         try

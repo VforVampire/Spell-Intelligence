@@ -10,5 +10,7 @@
   <ItemGroup>
     <Compile Include="../../src/SpellIntelligence.Probe/MissionClockProvider.cs" Link="MissionClockProvider.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/MissionClockPresentation.cs" Link="MissionClockPresentation.cs" />
+    <Compile Include="../../src/SpellIntelligence.Probe/EnemySnapshotProvider.cs" Link="EnemySnapshotProvider.cs" />
+    <Compile Include="../../src/SpellIntelligence.Probe/EnemyDiagnostics.cs" Link="EnemyDiagnostics.cs" />
   </ItemGroup>
 </Project>

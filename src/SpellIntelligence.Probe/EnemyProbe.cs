@@ -1,0 +1,58 @@
+using System.Diagnostics;
+
+namespace SpellIntelligence;
+
+internal sealed class EnemyProbe
+{
+    private readonly EnemySnapshotProvider provider = new();
+    private readonly SampleCadence cadence = new((Stopwatch.Frequency + 1) / 2);
+    private readonly EnemyDiagnostics diagnostics;
+    private long? previousSample;
+
+    internal EnemyProbe(string directory) => diagnostics = new(directory);
+
+    internal void Observe(long now, ClockSnapshot clock, RunIdentity? run)
+    {
+        if (provider.Snapshot.Status == EnemyStatus.Faulted)
+            return;
+
+        bool active = clock.Status == ClockStatus.Available && run.HasValue;
+        provider.SetBoundary(now, clock.Lifecycle, active);
+        if (!cadence.TryTake(now))
+            return;
+
+        long? interval = previousSample is long last ? now - last : null;
+        previousSample = now;
+        long allocated = GC.GetAllocatedBytesForCurrentThread();
+        long begin = Stopwatch.GetTimestamp();
+        UnityEnemyRegistry registry = default;
+        EnemyObservation observation;
+        try
+        {
+            if (!active)
+                observation = new(provider.Snapshot, null, 0, 0, 0);
+            else if (!UnityEnemyRegistry.IsCurrentScene(run!.Value.Scene))
+                observation = new(provider.Clear(now, EnemyReason.InvalidScene), null, 0, 0, 0);
+            else
+            {
+                registry = new(Enemy.AllEnemies, run.Value.Scene);
+                observation = provider.Sample(now, ref registry);
+            }
+        }
+        catch (Exception)
+        {
+            observation = new(provider.Clear(now, EnemyReason.ReadFailed), null, 0, 0, 0);
+        }
+
+        long elapsed = Stopwatch.GetTimestamp() - begin;
+        var row = new EnemyDiagnosticRow(observation, run, interval, elapsed, registry.ScalarTicks,
+            GC.GetAllocatedBytesForCurrentThread() - allocated, cadence.Skipped);
+        diagnostics.Record(row, active);
+    }
+
+    internal void Export(long now)
+    {
+        provider.Clear(now, EnemyReason.Teardown);
+        diagnostics.Export(provider.Snapshot);
+    }
+}

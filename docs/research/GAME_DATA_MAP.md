@@ -65,3 +65,7 @@ VERIFIED on build 27031902, the wave iterator uses the configuration's nominal d
 ## SI-T008 enemy and defense evidence
 
 On build 27031902, VERIFIED static evidence separates configured enemy HP from the synchronized maximum and current HP written on owner initialization. The enemy registry and health link are candidate reads with spawn, receiver and run gates. Ordinary contact damage is stored in a source-side payload. The inspected projectile path computes its payload at hit time. The player's armor stage is a verified part of a broader hit-specific mitigation and removal sequence. Per-prefab values, runtime binding behavior and comprehensive enemy coverage remain open. [Enemy acquisition and scaling](ENEMY_INTELLIGENCE.md)
+
+## SI-T009 minimal runtime probe
+
+The offline-verified implementation follows `Enemy.hitbox → Hitbox.HealthContainer → EnemyHealthContainer`. It gates on the accepted run state, current Unity scene, live linked receivers and shared spawned/owned network identity. The opt-in provider observes at most one Crabling candidate and reports configured base HP, materialized maximum/current HP and configured/cached contact source data. Runtime linkage, pool reuse, performance and broader archetype coverage remain UNKNOWN. Active-objective timing stays deferred and future-objective onset remains D. UNKNOWN. [Acquisition and validation](ENEMY_RUNTIME_VALIDATION.md)

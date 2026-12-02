@@ -19,3 +19,4 @@
 | SI-T006 | ACCEPTED, 96/100 scoped | [HUD report](reports/SI-TR-006.md). SI-AR-006 accepted the tested R01 solo HUD on build 27031902 at 1920×1080. SI-CR-006 scored 94/100 and SI-CR-006-R01 scored 97/100. |
 | SI-T007 | ACCEPTED, 96/100 scoped | [SI-AR-007 closure](reports/SI-TR-007.md#5-si-ar-007-scoped-acceptance). The active countdown has a statically viable concrete read chain. Future onset remains D. UNKNOWN. Both items are deferred in the backlog. |
 | SI-T008 | ACCEPTED, 97/100 scoped | [SI-AR-008 closure](reports/SI-TR-008.md#si-ar-008-scoped-acceptance). Acceptance covers offline discovery of enemy health, attack paths and scaling. Runtime validation requires separate approval. |
+| SI-T009 | ACCEPTED, 95/100 scoped | [SI-AR-009](reports/SI-TR-009.md#si-ar-009-scoped-acceptance) covers a single controlled Crabling session on build 27031902. SI-CR-009 scored the independent source review 96/100. |

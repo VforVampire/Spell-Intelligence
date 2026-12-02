@@ -20,3 +20,5 @@ The first [Mission Time HUD](docs/reports/SI-TR-006.md) builds and passes offlin
 The label-only R01 correction passed its scoped runtime retest and SI-AR-006 accepted it at 96/100. [Objective timing discovery](docs/reports/SI-TR-007.md) traced the game's active-objective timer and wave-based activation path. The next-objective countdown remains D. UNKNOWN.
 
 [SI-T008 enemy discovery](docs/reports/SI-TR-008.md) was accepted at 97/100 for its offline scope. Static inspection identified separate configured, maximum and current enemy HP values, plus distinct contact and projectile damage paths.
+
+The [SI-T009 enemy probe](docs/reports/SI-TR-009.md) was accepted at 95/100 for one controlled Crabling session on build 27031902. It reads one candidate at a time for opt-in diagnostics. The test observed live health and contact data, snapshot invalidation and verified rollback.
