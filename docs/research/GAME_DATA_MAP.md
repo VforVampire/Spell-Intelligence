@@ -55,3 +55,9 @@ The mission-clock provider uses the verified ordinary getter and conservative st
 The proposed HUD displays elapsed mission time from the accepted provider. It hides unavailable and faulted snapshots and truncates valid seconds for display. The provider and its acquisition gates remain intact. The build and formatting checks are offline evidence. Continuous in-run absolute accuracy remains partial under SI-T005 AC-06. Countdown remains D. UNKNOWN. [HUD draft](../reports/SI-TR-006.md)
 
 The SI-T006 controlled launch observed a valid clock stream with the HUD hidden after a renderer fault. This did not validate visible timer presentation or change the prior clock accuracy classification. [Runtime report](../reports/SI-TR-006.md)
+
+## SI-T007 objective timing
+
+SI-T006-R01 later validated visible elapsed-time presentation in two solo runs. Its native top-center countdown was OBSERVED during an active objective.
+
+VERIFIED on build 27031902, the wave iterator uses the configuration's nominal duration divided by its selected cycle list count. Objective selection occurs at wave start. Side-objective candidate indices are 3, 7, 11 and 15, with final-wave boss precedence. The determiner can use unlocked state, cooldowns, party weights and RNG. The active objective panel consumes the concrete timer's remaining seconds. Objective receiver acquisition and the getter chain still require scoped runtime validation. Future objective onset remains **D. UNKNOWN**. [Method and binding evidence](OBJECTIVE_TIMING.md)

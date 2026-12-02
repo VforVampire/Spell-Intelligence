@@ -22,3 +22,5 @@ SI-T004 was accepted at 95/100 for menu-level loader and interop validation. Uni
 The SI-T005 probe builds for net6.0 and passed offline tests. The reviewed probe completed two solo missions in one controlled repeat. SI-AR-005 accepted the provider at 96/100 for the tested solo scope. Continuous in-run absolute accuracy remains partial.
 
 SI-T006 implements the first elapsed-time HUD. The original controlled launch exposed an incompatible IMGUI draw path. The label-only R01 correction rendered in both controlled solo missions. SI-AR-006 accepted the R01 scope at 96/100 for build 27031902 at 1920×1080.
+
+SI-T007 offline discovery was accepted at 96/100. Its [objective timing findings](research/OBJECTIVE_TIMING.md) distinguish a statically mapped active timer from future objective onset, which remains D. UNKNOWN. The active timer and future-onset research remain deferred backlog items.

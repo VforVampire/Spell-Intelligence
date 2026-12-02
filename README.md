@@ -17,4 +17,4 @@ The [SI-T005 mission-clock probe](docs/reports/SI-TR-005.md) builds for net6.0 a
 
 The first [Mission Time HUD](docs/reports/SI-TR-006.md) builds and passes offline checks. SI-CR-006 approved temporary deployment at 94/100. The controlled test reached gameplay and identified a renderer incompatibility. Rollback is verified.
 
-The label-only R01 correction passed its scoped runtime retest and SI-AR-006 accepted it at 96/100.
+The label-only R01 correction passed its scoped runtime retest and SI-AR-006 accepted it at 96/100. [Objective timing discovery](docs/reports/SI-TR-007.md) traced the game's active-objective timer and wave-based activation path. The next-objective countdown remains D. UNKNOWN.
