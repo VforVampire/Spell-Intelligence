@@ -20,3 +20,4 @@
 | SI-T007 | ACCEPTED, 96/100 scoped | [SI-AR-007 closure](reports/SI-TR-007.md#5-si-ar-007-scoped-acceptance). The active countdown has a statically viable concrete read chain. Future onset remains D. UNKNOWN. Both items are deferred in the backlog. |
 | SI-T008 | ACCEPTED, 97/100 scoped | [SI-AR-008 closure](reports/SI-TR-008.md#si-ar-008-scoped-acceptance). Acceptance covers offline discovery of enemy health, attack paths and scaling. Runtime validation requires separate approval. |
 | SI-T009 | ACCEPTED, 95/100 scoped | [SI-AR-009](reports/SI-TR-009.md#si-ar-009-scoped-acceptance) covers a single controlled Crabling session on build 27031902. SI-CR-009 scored the independent source review 96/100. |
+| SI-T010 | ACCEPTED, 97/100 offline scope | [SI-AR-010](reports/SI-TR-010.md#si-ar-010-scoped-acceptance) covers the ordinary contact damage path, candidate owner defense reads and isolated armor-only calculations. |

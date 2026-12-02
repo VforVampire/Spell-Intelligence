@@ -22,3 +22,5 @@ The label-only R01 correction passed its scoped runtime retest and SI-AR-006 acc
 [SI-T008 enemy discovery](docs/reports/SI-TR-008.md) was accepted at 97/100 for its offline scope. Static inspection identified separate configured, maximum and current enemy HP values, plus distinct contact and projectile damage paths.
 
 The [SI-T009 enemy probe](docs/reports/SI-TR-009.md) was accepted at 95/100 for one controlled Crabling session on build 27031902. It reads one candidate at a time for opt-in diagnostics. The test observed live health and contact data, snapshot invalidation and verified rollback.
+
+[SI-T010 player defense discovery](docs/reports/SI-TR-010.md) was accepted at 97/100 for its offline scope on build 27031902. It documents the ordinary contact damage path, candidate owner stat reads and the scope of armor-only EHP.

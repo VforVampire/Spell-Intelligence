@@ -28,3 +28,5 @@ SI-T007 offline discovery was accepted at 96/100. Its [objective timing findings
 SI-AR-008 accepted [offline enemy discovery](reports/SI-TR-008.md) at 97/100. It identified materialized health and separate contact, projectile and mitigation stages. A bounded solo health and contact read would require separate approval.
 
 [SI-T009](reports/SI-TR-009.md) adds the opt-in, bounded enemy snapshot probe. One controlled solo run observed Crabling acquisition, health changes and snapshot invalidation while the clock HUD remained functional. Rollback verified the original game and interop files. SI-AR-009 accepted the scoped runtime validation at 95/100.
+
+[SI-T010](reports/SI-TR-010.md) maps the ordinary contact-to-player damage path and distinguishes isolated armor-only EHP from conditional per-hit mitigation. SI-AR-010 accepted the offline discovery at 97/100. A player defense probe awaits separate approval.

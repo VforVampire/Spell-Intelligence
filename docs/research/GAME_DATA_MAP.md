@@ -69,3 +69,7 @@ On build 27031902, VERIFIED static evidence separates configured enemy HP from t
 ## SI-T009 minimal runtime probe
 
 The offline-verified implementation follows `Enemy.hitbox → Hitbox.HealthContainer → EnemyHealthContainer`. It gates on the accepted run state, current Unity scene, live linked receivers and shared spawned/owned network identity. The opt-in provider observes at most one Crabling candidate and reports configured base HP, materialized maximum/current HP and configured/cached contact source data. Runtime linkage, pool reuse, performance and broader archetype coverage remain UNKNOWN. Active-objective timing stays deferred and future-objective onset remains D. UNKNOWN. [Acquisition and validation](ENEMY_RUNTIME_VALIDATION.md)
+
+## SI-T010 player defense
+
+VERIFIED statically on build 27031902. The concrete owner health container exposes synchronized current/max HP. Its effective Armor source is character stat 14 through the injected stats receiver. The ordinary contact path includes admission, isolated armor, payload-dependent modifiers, dodge, target multipliers, resistance, a damage floor, defensive upgrades and overrides. `DamageResult`, display amount and clamped owner HP loss are separate. Armor-only reduction and EHP are DERIVED under the isolated model. General incoming HP loss and guaranteed survivability remain UNKNOWN. [Player defense and effective HP](DEFENSE_INTELLIGENCE.md)
