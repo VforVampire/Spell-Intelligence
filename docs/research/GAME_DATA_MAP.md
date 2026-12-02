@@ -1,6 +1,8 @@
-# Game Data Map — SI-R001 recovery
+# Game Data Map
 
-This map was reconstructed from the preserved [SI-TR-001](../reports/SI-TR-001.md). The original map was unavailable. The classifications below retain the report's LIKELY and UNKNOWN labels for the documented slices. All candidate identifiers and package references come from external evidence summarized by that report. SI-R001 located the installation. No member, signature, runtime behavior, or formula was verified against the installed build.
+## Historical SI-R001 recovery snapshot
+
+At recovery, this section was reconstructed from the preserved [SI-TR-001](../reports/SI-TR-001.md). The original map was unavailable. The classifications below retain the report's LIKELY and UNKNOWN labels for the documented slices. All candidate identifiers and package references come from external evidence summarized by that report. SI-R001 located the installation. No member, signature, runtime behavior, or formula was verified against the installed build.
 
 | Module | Historical classification | External evidence and exact identifiers retained | Local verification pending |
 | --- | --- | --- | --- |
@@ -19,3 +21,11 @@ This map was reconstructed from the preserved [SI-TR-001](../reports/SI-TR-001.m
 - SI-TR-001 §3 records Brigade Essentials 1.0.0 as a community modpack reference. Local profile contents and coexistence remain UNKNOWN.
 
 No installed-build formula is VERIFIED. Identifiers missing from the available source remain UNKNOWN.
+
+## Current installed-build evidence for SI-M01 (SI-T002)
+
+For Steam build 27031902, metadata v31 identifies the logical image `Runtime.dll`, empty namespace, type `RunManager` (0x02000968), and field `currentRunTimeInSeconds` (0x0400269C). The parameterless public instance method `GetCurrentRunTimeInSeconds` (0x06003CAA) returns `System.Single`. Field type and access flags, body, instance acquisition, time domain, reset and pause semantics remain UNKNOWN. Elapsed time stays LIKELY. [Evidence and reproduction](../reports/SI-TR-002.md#9-mission-clock-discovery)
+
+Local metadata also identifies `ObjectiveDeterminer.waveNumbersForObjectives`, eligibility and cooldown fields, selection methods, and `ObjectiveDirector` active state and lifecycle event names. Countdown classification remains D. UNKNOWN pending trigger and schedule evidence. [Schedule discovery](../reports/SI-TR-002.md#10-objective-schedule-discovery)
+
+Management supplied BrigadeDps as an additional external mission-clock lead. It was carried forward without independent source review. [BrigadeDps](https://thunderstore.io/c/the-spell-brigade/p/Slikfoul/BrigadeDps/)
