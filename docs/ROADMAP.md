@@ -14,3 +14,5 @@ The [canonical charter](PROJECT_CHARTER.md) governs the provisional phases.
 | 7 | Optimization, compatibility, usability, and release preparation. |
 
 The [SI-T002 report](reports/SI-TR-002.md) establishes the local build and matches static mission-clock metadata. Schedule semantics and runtime validation remain outstanding. Later implementation depends on verified evidence and the applicable task approvals.
+
+SI-T003 was accepted at 97/100. A loader-only bootstrap in an isolated profile is the proposed next gate. Owner approval precedes profile changes and any solo launch.

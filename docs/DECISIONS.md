@@ -13,3 +13,4 @@
 | Production implementation | Not started | Phase 0. |
 | Runtime validation | Not started | Requires separate authorization. |
 | Loader, SDK, interop, and integration | Open | The local build uses x64 IL2CPP. Loader/profile compatibility and the target framework remain open. |
+| SI-T003 | ACCEPTED, 97/100 | [Offline technical report](reports/SI-TR-003.md). SI-AR-003 and the owner authorization in SI-T004 record acceptance. The concrete getter is a candidate for a supported interop read. Loader bootstrap requires separate approval. |

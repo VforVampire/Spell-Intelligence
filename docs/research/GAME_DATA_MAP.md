@@ -22,10 +22,22 @@ At recovery, this section was reconstructed from the preserved [SI-TR-001](../re
 
 No installed-build formula is VERIFIED. Identifiers missing from the available source remain UNKNOWN.
 
-## Current installed-build evidence for SI-M01 (SI-T002)
+## SI-T002 installed-build snapshot for SI-M01
 
 For Steam build 27031902, metadata v31 identifies the logical image `Runtime.dll`, empty namespace, type `RunManager` (0x02000968), and field `currentRunTimeInSeconds` (0x0400269C). The parameterless public instance method `GetCurrentRunTimeInSeconds` (0x06003CAA) returns `System.Single`. Field type and access flags, body, instance acquisition, time domain, reset and pause semantics remain UNKNOWN. Elapsed time stays LIKELY. [Evidence and reproduction](../reports/SI-TR-002.md#9-mission-clock-discovery)
 
 Local metadata also identifies `ObjectiveDeterminer.waveNumbersForObjectives`, eligibility and cooldown fields, selection methods, and `ObjectiveDirector` active state and lifecycle event names. Countdown classification remains D. UNKNOWN pending trigger and schedule evidence. [Schedule discovery](../reports/SI-TR-002.md#10-objective-schedule-discovery)
 
 Management supplied BrigadeDps as an additional external mission-clock lead. It was carried forward without independent source review. [BrigadeDps](https://thunderstore.io/c/the-spell-brigade/p/Slikfoul/BrigadeDps/)
+
+## Current SI-M01 evidence — SI-T003, build 27031902
+
+| Evidence level | Finding |
+| --- | --- |
+| Local metadata and reconstructed layout | Global Runtime.dll type RunManager derives from NetworkSingleton<RunManager> and implements IRunManager. The run and cycle fields are private instance floats. GetCurrentRunTimeInSeconds() is a public final virtual instance method returning System.Single. |
+| Native static implementation | The concrete getter reads the run field and returns. The cycle getter reads a different field. Update gates on runHasStarted and accumulates UnityEngine.Time.deltaTime separately into both. A client-RPC branch clears the cycle counter. |
+| Candidate integration | Acquire the concrete singleton at a verified lifecycle boundary and use the ordinary getter on a valid object. A second IRunManager implementer exists. Scene lifetime, singleton clearing and total-clock reset await validation. |
+| Objective timing | StartWave calls Determine and can call StartObjective. Determine branches on wave inputs and can change cooldowns and select an identity. The elapsed-time deadline remains D. UNKNOWN. |
+| Feasibility and validation | Elapsed display remains LIKELY. The concrete read is VERIFIED statically for these fingerprints. Pause, upgrade screens and second-run reset have no runtime observations. Implementation has not started. |
+
+[Build evidence, native mapping and limitations](../reports/SI-TR-003.md)
