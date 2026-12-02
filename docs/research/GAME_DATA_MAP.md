@@ -1,0 +1,21 @@
+# Game Data Map — SI-R001 recovery
+
+This map was reconstructed from the preserved [SI-TR-001](../reports/SI-TR-001.md). The original map was unavailable. The classifications below retain the report's LIKELY and UNKNOWN labels for the documented slices. All candidate identifiers and package references come from external evidence summarized by that report. SI-R001 located the installation. No member, signature, runtime behavior, or formula was verified against the installed build.
+
+| Module | Historical classification | External evidence and exact identifiers retained | Local verification pending |
+| --- | --- | --- | --- |
+| SI-M01 Mission | LIKELY for elapsed time. UNKNOWN for future scheduling. | SI-TR-001 §§3–4, 12. DamageMeter source references `RunManager.currentRunTimeInSeconds` through a float wrapper. Mission Timer 1.0.0 describes a clock that freezes during solo pause and upgrades. Exact objective identifiers are UNKNOWN. | Match declaring type, namespace, assembly, member kind, data type and access path. Schedule representation and actual clock behavior remain UNKNOWN. |
+| SI-M02 Enemy | UNKNOWN for attack-specific scaled stats. | SI-TR-001 §§4–5. DamageMeter identifies an enemy health type. Exact identifier is UNKNOWN from the available material. | Identify archetypes, live and maximum HP, attack definitions, and scaling inputs. |
+| SI-M03 Defense | UNKNOWN. | SI-TR-001 §§4, 6. DamageMeter's outgoing accounting provides no incoming damage pair. Incoming member names and armor formula are UNKNOWN. The EHP and hits-to-death expressions in §6 are conditional arithmetic. Game applicability is UNKNOWN. | Locate raw, absorbed, and applied damage stages. Establish order, rounding, and conditional defense effects. |
+| SI-M04 Spell | LIKELY for display of some stats. UNKNOWN for effective DPS. | SI-TR-001 §§3–4, 6. Better Stats Menu 2.0.2 describes displayed bonuses, caps, augments and total DPS. Exact game members, provenance, cadence, and formulas are UNKNOWN. | Match definitions to equipped instances, modifiers and units. Verify spell-specific hit and cast behavior before modeling DPS. |
+| SI-M05 Element | UNKNOWN for numeric mechanics. | SI-TR-001 §§3–4, 6. The external TI reference identifies combination and execution targets. Exact identifiers and pinned revision are UNKNOWN from the supplied report. | Locate effect definitions and attribution. Validate ticks, stacking, refresh, immunity, and interactions under separate authorization. |
+| SI-M06 Upgrade | UNKNOWN. | SI-TR-001 §§3–4, 6. The external UU reference identifies offer filtering and offer limits. Exact identifiers and pinned revision are UNKNOWN from the supplied report. Numerical caps, dependencies and purity are UNKNOWN. | Locate materialized offers and relevant modifiers. Establish side-effect-free projections, ordering, caps, and rounding. |
+| SI-M07 Combat | LIKELY for selected outgoing sources. UNKNOWN for complete attribution, incoming damage, and prevention. | SI-TR-001 §§3–6, 9. DamageMeter 1.1.1 static source at `0640e7de8272ca45b8e636f79614c44096495014`. Enemy accounting postfix consumes an amount and `DamageInfo`. The report distinguishes Unity damage-bucket time from run time and notes skipped unknown sources. Exact hooked method, its return type and overkill semantics are UNKNOWN. | Match event signature, clock, amount, owner, and target against the installed build. Reconcile totals with actual health changes during separately authorized validation. |
+
+## Cross-module external references
+
+- SI-TR-001 §§3, 8 record community pack `BepInExPack_IL2CPP` 6.0.788 and DamageMeter's `net6.0` target. Installed backend, architecture, loader, interop and SDK compatibility remain UNKNOWN.
+- SI-TR-001 §3 records Zamos Mod Menu 1.0.2 API identifiers `BrigadeModMenu.dll`, `BrigadeModMenu.Menu.AddPage` and `HudEditor.Register`. These identify external mod interfaces. Installed availability and compatibility remain UNKNOWN.
+- SI-TR-001 §3 records Brigade Essentials 1.0.0 as a community modpack reference. Local profile contents and coexistence remain UNKNOWN.
+
+No installed-build formula is VERIFIED. Identifiers missing from the available source remain UNKNOWN.

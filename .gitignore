@@ -1,0 +1,31 @@
+# Build and editor output
+[Bb]in/
+[Oo]bj/
+artifacts/
+.vs/
+*.user
+*.suo
+
+# Local game, loader and generated references
+local/
+references/
+interop/
+BepInEx/
+*.dll
+*.exe
+*.pdb
+*.assets
+*.bundle
+global-metadata.dat
+*.acf
+*.vdf
+
+# Local diagnostics, archives and secrets
+*.log
+logs/
+*.zip
+*.7z
+.env
+.env.*
+*.pem
+*.key
