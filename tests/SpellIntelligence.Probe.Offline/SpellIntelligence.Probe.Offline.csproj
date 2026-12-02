@@ -9,5 +9,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/SpellIntelligence.Probe/MissionClockProvider.cs" Link="MissionClockProvider.cs" />
+    <Compile Include="../../src/SpellIntelligence.Probe/MissionClockPresentation.cs" Link="MissionClockPresentation.cs" />
   </ItemGroup>
 </Project>

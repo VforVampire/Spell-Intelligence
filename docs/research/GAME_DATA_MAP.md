@@ -49,3 +49,9 @@ Generated Runtime.dll for build 27031902 exposes the concrete RunManager, both S
 ## SI-T005 provider status
 
 The mission-clock provider uses the verified ordinary getter and conservative start, end, scene and liveness gates. The net6.0 build and managed state, cadence and diagnostic buffer tests passed offline. The native getter's evidence classification is unchanged. Two solo mission-summary endpoints agreed within the provisional 1.25 s tolerance. Pause and natural upgrade plateaus, clearing and second-run reset were OBSERVED in the repeat. Continuous accuracy, untested transition paths and countdown remain UNKNOWN. [Probe status](../reports/SI-TR-005.md)
+
+## SI-T006 presentation
+
+The proposed HUD displays elapsed mission time from the accepted provider. It hides unavailable and faulted snapshots and truncates valid seconds for display. The provider and its acquisition gates remain intact. The build and formatting checks are offline evidence. Continuous in-run absolute accuracy remains partial under SI-T005 AC-06. Countdown remains D. UNKNOWN. [HUD draft](../reports/SI-TR-006.md)
+
+The SI-T006 controlled launch observed a valid clock stream with the HUD hidden after a renderer fault. This did not validate visible timer presentation or change the prior clock accuracy classification. [Runtime report](../reports/SI-TR-006.md)

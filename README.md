@@ -1,6 +1,6 @@
 # Spell Intelligence
 
-Spell Intelligence is a read-only gameplay intelligence project for The Spell Brigade on Windows and Steam. Phase 0 covers technical discovery and feasibility. The mission-clock probe has scoped solo runtime evidence. Production HUD implementation is pending.
+Spell Intelligence is a read-only gameplay intelligence project for The Spell Brigade on Windows and Steam. The elapsed mission clock HUD has been accepted for the tested solo scope on build 27031902 at 1920×1080.
 
 - [Canonical project charter](docs/PROJECT_CHARTER.md)
 - [Roadmap](docs/ROADMAP.md) and [decision register](docs/DECISIONS.md)
@@ -14,3 +14,7 @@ SI-T003 was accepted at 97/100. The [offline clock verification](docs/reports/SI
 The [SI-T004 loader bootstrap](docs/reports/SI-TR-004.md) was accepted at 95/100 after one loader-only menu launch, offline binding validation and verified rollback.
 
 The [SI-T005 mission-clock probe](docs/reports/SI-TR-005.md) builds for net6.0 and passed offline tests. SI-CR-005 approved the reviewed source at 93/100 for temporary test deployment. SI-T005 was accepted at 96/100 for the tested solo scope. Continuous in-run absolute accuracy remains partial.
+
+The first [Mission Time HUD](docs/reports/SI-TR-006.md) builds and passes offline checks. SI-CR-006 approved temporary deployment at 94/100. The controlled test reached gameplay and identified a renderer incompatibility. Rollback is verified.
+
+The label-only R01 correction passed its scoped runtime retest and SI-AR-006 accepted it at 96/100.

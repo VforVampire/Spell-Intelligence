@@ -1,4 +1,5 @@
 extern alias UnityCore;
+extern alias UnityImgui;
 
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -11,7 +12,7 @@ using UnityCore::UnityEngine;
 
 namespace SpellIntelligence;
 
-[BepInPlugin("spellintelligence.clock.probe", "Spell Intelligence Clock Probe", "0.1.0")]
+[BepInPlugin("spellintelligence.clock.probe", "Spell Intelligence", "0.2.0")]
 public sealed class ProbePlugin : BasePlugin
 {
     public override void Load()
@@ -19,7 +20,11 @@ public sealed class ProbePlugin : BasePlugin
         try
         {
             ValidateBuild();
-            AddComponent<ClockProbeComponent>().Configure(Log);
+            string work = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "SpellIntelligence", "Bootstrap", "SI-T005");
+            bool diagnostics = File.Exists(Path.Combine(work, "si-t006-hud-diagnostics"));
+            bool hideHud = diagnostics && File.Exists(Path.Combine(work, "si-t006-hud-hidden"));
+            AddComponent<ClockProbeComponent>().Configure(Log, diagnostics ? new HudDiagnostics(work) : null, hideHud);
         }
         catch (Exception error)
         {
@@ -50,6 +55,7 @@ public sealed class ProbePlugin : BasePlugin
         Verify(typeof(RunManager).Assembly, "8bcba96916c5ed517bc9a00fdef44ad24be35bad002660b346c0d8ae619af5e5");
         Verify(typeof(Il2CppSystem.Object).Assembly, "66cf0995c518ae3cfdc3e94736da4216e81c6617038f2b91f0447c649a2df006");
         Verify(typeof(MonoBehaviour).Assembly, "4a5bdbf42b19fd54828c456d8ee70dc5b51be03608f9f29d24b28ffebf68db2c");
+        Verify(typeof(UnityImgui::UnityEngine.GUI).Assembly, "f53720eb376e176b703696d19ef187010f888cbd9d302b35fb8a2f35555e59c0");
         Verify(typeof(Unity.Netcode.NetworkBehaviour).Assembly, "eff7c99e3e6ef57ee4faa4b9e0b2d1c6d7e8897d8dc48f0e934c67abfeb3d624");
     }
 

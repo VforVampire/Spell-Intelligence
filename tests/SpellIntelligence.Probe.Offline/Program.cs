@@ -50,7 +50,28 @@ for (int i = 0; i < 100; i++)
 Check(ring.Total == 100 && ring.Count == 3 && ring.Overwritten == 97, "bounded diagnostics and overwrite count");
 Check(ring.GetRetained(0) == 97 && ring.GetRetained(1) == 98 && ring.GetRetained(2) == 99,
     "chronological retained rows");
-Console.WriteLine("PASS: clock validity, lifecycle, fault containment, cadence and bounded diagnostic overwrite.");
+var display = new MissionClockPresentation();
+ClockSnapshot Visible(float time, long epoch = 1) => new(0, ClockStatus.Available, epoch, time, null);
+Check(display.Apply(Visible(0)) && display.Text == "00:00", "HUD zero");
+string? zeroText = display.Text;
+Check(!display.Apply(Visible(0.99f)) && ReferenceEquals(display.Text, zeroText), "no duplicate text update");
+Check(display.Apply(Visible(1)) && display.Text == "00:01", "second boundary");
+Check(display.Apply(Visible(59.999f)) && display.Text == "00:59", "before minute boundary");
+Check(display.Apply(Visible(60)) && display.Text == "01:00", "minute boundary");
+Check(display.Apply(Visible(3600)) && display.Text == "60:00", "minutes do not wrap");
+Check(display.Apply(Visible(36007.9f)) && display.Text == "600:07", "long duration");
+
+Check(display.Apply(Visible(0)) && display.Apply(Visible(0, 3)) && display.Text == "00:00", "same digits on new lifecycle");
+Check(display.Apply(new(0, ClockStatus.Unavailable, 4, 0, ClockReason.Inactive)) && display.Text is null, "unavailable hides stale seconds");
+Check(display.Apply(new(0, ClockStatus.Faulted, 4, 0, ClockReason.ReadFailed)) && display.Text is null, "state changes while hidden");
+Check(!display.Apply(new(1, ClockStatus.Faulted, 4, null, ClockReason.ReadFailed)), "duplicate hidden state ignored");
+foreach (float invalid in new[] { -1f, float.NaN, float.PositiveInfinity, float.NegativeInfinity, float.MaxValue })
+{
+    display.Apply(Visible(42));
+    Check(display.Apply(Visible(invalid)) && display.Text is null, "invalid values cannot render");
+}
+
+Console.WriteLine("PASS: provider, cadence, diagnostic overwrite, HUD formatting and presentation state.");
 
 static void Check(bool ok, string name)
 {

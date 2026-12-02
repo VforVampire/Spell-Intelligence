@@ -1,7 +1,8 @@
 extern alias UnityCore;
+extern alias UnityImgui;
 
 using System.Diagnostics;
-using System.Globalization;
+using UnityImgui::UnityEngine;
 using BepInEx.Logging;
 using UnityCore::UnityEngine;
 using UnityCore::UnityEngine.SceneManagement;
@@ -11,22 +12,23 @@ namespace SpellIntelligence;
 // The pinned BepInEx host registers and owns this IL2CPP component.
 public sealed class ClockProbeComponent : MonoBehaviour
 {
-    private const int Capacity = 8192;
+    private readonly MissionClockPresentation presentation = new();
+    private readonly MissionClockHud hud = new();
     private readonly MissionClockProvider provider = new();
     private readonly SampleCadence cadence = new((Stopwatch.Frequency + 3) / 4);
-    private readonly DiagnosticBuffer<Sample> buffer = new(Capacity);
+    private HudDiagnostics? diagnostics;
     private readonly Func<ClockReading> read = ReadClock;
     private ManualLogSource? log;
     private int unityThread;
-    private bool initialized, stopped;
-    private long origin;
-    private DateTimeOffset startUtc;
+    private bool initialized, stopped, hideHud, renderFault;
 
     public ClockProbeComponent(IntPtr pointer) : base(pointer) { }
 
-    internal void Configure(ManualLogSource logger)
+    internal void Configure(ManualLogSource logger, HudDiagnostics? recorder, bool hidden)
     {
         log = logger;
+        diagnostics = recorder;
+        hideHud = hidden;
         unityThread = Environment.CurrentManagedThreadId;
     }
 
@@ -48,8 +50,7 @@ public sealed class ClockProbeComponent : MonoBehaviour
             {
                 if (Application.unityVersion != "6000.0.74f1")
                     throw new InvalidOperationException();
-                origin = Stopwatch.GetTimestamp();
-                startUtc = DateTimeOffset.UtcNow;
+
                 initialized = true;
             }
             catch (Exception error)
@@ -64,12 +65,23 @@ public sealed class ClockProbeComponent : MonoBehaviour
         if (!cadence.TryTake(now))
             return;
 
-        long bytesBefore = GC.GetAllocatedBytesForCurrentThread();
-        long begin = Stopwatch.GetTimestamp();
-        ClockSnapshot snapshot = provider.Sample(now, read);
-        long duration = Stopwatch.GetTimestamp() - begin;
-        long bytes = GC.GetAllocatedBytesForCurrentThread() - bytesBefore;
-        buffer.Add(new(snapshot, duration, bytes));
+        ClockSnapshot snapshot;
+        if (diagnostics is null)
+        {
+            snapshot = provider.Sample(now, read);
+            presentation.Apply(snapshot);
+        }
+        else
+        {
+            long bytesBefore = GC.GetAllocatedBytesForCurrentThread();
+            long begin = Stopwatch.GetTimestamp();
+            snapshot = provider.Sample(now, read);
+            long end = Stopwatch.GetTimestamp();
+            long afterSample = GC.GetAllocatedBytesForCurrentThread();
+            presentation.Apply(snapshot);
+            diagnostics.RecordClock(new(snapshot, end - begin, afterSample - bytesBefore,
+                Stopwatch.GetTimestamp() - end, GC.GetAllocatedBytesForCurrentThread() - afterSample));
+        }
 
         if (snapshot.Status == ClockStatus.Faulted)
         {
@@ -100,36 +112,50 @@ public sealed class ClockProbeComponent : MonoBehaviour
         return new(run, manager.GetCurrentRunTimeInSeconds(), ClockReason.Inactive);
     }
 
-    private void OnDestroy()
+    private void OnGUI()
     {
-        stopped = true;
-        provider.Clear(Stopwatch.GetTimestamp());
-        if (log is null || buffer.Count == 0)
+        if (log is null || stopped || hideHud || renderFault || presentation.Text is not string text ||
+            Environment.CurrentManagedThreadId != unityThread)
             return;
 
         try
         {
-            string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "SpellIntelligence", "Bootstrap", "SI-T005");
-            string path = Path.Combine(root, $"probe-{startUtc:yyyyMMdd-HHmmssfff}.csv");
-            using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
-            using var writer = new StreamWriter(stream);
-            writer.WriteLine(FormattableString.Invariant($"# start_utc={startUtc:O},total={buffer.Total},skipped_intervals={cadence.Skipped},overwritten={buffer.Overwritten}"));
-            writer.WriteLine("elapsed_ms,status,lifecycle,seconds,reason,sampling_ms,allocated_bytes");
-            for (int i = 0; i < buffer.Count; i++)
+            if (Event.current?.type != EventType.Repaint)
+                return;
+
+            if (diagnostics is null)
             {
-                Sample row = buffer.GetRetained(i);
-                ClockSnapshot sample = row.Snapshot;
-                double elapsed = (sample.Timestamp - origin) * 1000d / Stopwatch.Frequency;
-                double duration = row.Duration * 1000d / Stopwatch.Frequency;
-                writer.WriteLine(FormattableString.Invariant($"{elapsed:F3},{sample.Status},{sample.Lifecycle},{sample.Seconds?.ToString("R", CultureInfo.InvariantCulture)},{sample.Reason},{duration:F6},{row.AllocatedBytes}"));
+                hud.Draw(text);
+                return;
             }
+
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            long begin = Stopwatch.GetTimestamp();
+            hud.Draw(text);
+            diagnostics.RecordPaint(new(begin, Stopwatch.GetTimestamp() - begin,
+                GC.GetAllocatedBytesForCurrentThread() - before));
         }
         catch (Exception error)
         {
-            log.LogError($"Clock probe export failed ({error.GetType().Name}).");
+            renderFault = true;
+            log.LogError($"Mission time HUD hidden after a rendering error ({error.GetType().Name}).");
         }
     }
 
-    private readonly record struct Sample(ClockSnapshot Snapshot, long Duration, long AllocatedBytes);
+    private void OnDestroy()
+    {
+        stopped = true;
+        provider.Clear(Stopwatch.GetTimestamp());
+        presentation.Apply(provider.Snapshot);
+        if (log is null || diagnostics is null)
+            return;
+        try
+        {
+            diagnostics.Export(cadence.Skipped);
+        }
+        catch (Exception error)
+        {
+            log.LogError($"Clock HUD diagnostic export failed ({error.GetType().Name}).");
+        }
+    }
 }
