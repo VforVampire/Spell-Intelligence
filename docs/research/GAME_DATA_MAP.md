@@ -45,3 +45,7 @@ Management supplied BrigadeDps as an additional external mission-clock lead. It 
 ## SI-T004 interop confirmation
 
 Generated Runtime.dll for build 27031902 exposes the concrete RunManager, both System.Single clock getters and the generic singleton Instance binding. IRunManager is a separate generated wrapper. The menu-only launch exercised loader startup and interop generation. Runtime clock semantics and objective countdown remain at their prior evidence levels. [Bootstrap and binding report](../reports/SI-TR-004.md)
+
+## SI-T005 provider status
+
+The mission-clock provider uses the verified ordinary getter and conservative start, end, scene and liveness gates. The net6.0 build and managed state, cadence and diagnostic buffer tests passed offline. The native getter's evidence classification is unchanged. Two solo mission-summary endpoints agreed within the provisional 1.25 s tolerance. Pause and natural upgrade plateaus, clearing and second-run reset were OBSERVED in the repeat. Continuous accuracy, untested transition paths and countdown remain UNKNOWN. [Probe status](../reports/SI-TR-005.md)

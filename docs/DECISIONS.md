@@ -11,7 +11,8 @@
 | SI-T002 | ACCEPTED, 94/100 | [Static discovery report](reports/SI-TR-002.md). SI-AR-002 and the owner authorization in SI-T003 record acceptance. |
 | Installed-build identity | Verified statically | [Local inventory](research/LOCAL_ENVIRONMENT.md) documents build 27031902, Unity 6000.0.74f1 and x64 IL2CPP. |
 | Production implementation | Not started | Phase 0. |
-| Runtime validation | Not started | Requires separate authorization. |
+| Runtime clock validation | Scoped solo evidence | Two mission endpoints, pause, upgrade and run reset were observed. Broader scenarios require separate authorization. |
 | Loader, SDK, interop, and integration | Open | The local build uses x64 IL2CPP. Loader/profile compatibility and the target framework remain open. |
 | SI-T003 | ACCEPTED, 97/100 | [Offline technical report](reports/SI-TR-003.md). SI-AR-003 and the owner authorization in SI-T004 record acceptance. The concrete getter is a candidate for a supported interop read. Loader bootstrap requires separate approval. |
 | SI-T004 | ACCEPTED, 95/100 | SI-AR-004 and SI-T005 record owner acceptance of the [loader test](reports/SI-TR-004.md). The pinned archive and isolated artifact copy were verified. Unity base libraries were verified and cached. Loader-only menu launch, build-matched bindings and rollback verified. Runtime clock validation remains unstarted. |
+| SI-T005 | ACCEPTED, 96/100 scoped | [Probe report](reports/SI-TR-005.md). The signed targeting pack, net6.0 build and offline tests passed. SI-CR-005 scored source review at 93/100 and approved controlled test deployment. The authorized repeat observed two solo missions and completed rollback. SI-AR-005 verified both retained hashes and all 1,570 samples. AC-06 remains partial for continuous in-run absolute accuracy. |

@@ -66,3 +66,5 @@ Steam build 27031902, selected metadata 31.1, package 6.0.788 and local Unity 60
 | Generated Il2Cppmscorlib | 4.0.0.0 | 66cf0995c518ae3cfdc3e94736da4216e81c6617038f2b91f0447c649a2df006 |
 
 Runtime.dll exposes the concrete RunManager clock methods and generic singleton binding. The separate IRunManager wrapper is absent from the concrete CLR interface table. The run used the bundled net6.0 host. The checked development targeting-pack locations lacked net6.0. [Binding evidence and development assessment](../reports/SI-TR-004.md#10-runmanager-binding-validation)
+
+SI-T005 rechecked the approved package, cache and seven compile assembly hashes. SDK 10.0.400 pins Microsoft.NETCore.App.Ref 6.0.36 for net6.0. The owner approved acquisition and the isolated build path. The exact signed package restored and the net6.0 build passed. [Probe build inputs](RUNTIME_CLOCK_VALIDATION.md#build-inputs)

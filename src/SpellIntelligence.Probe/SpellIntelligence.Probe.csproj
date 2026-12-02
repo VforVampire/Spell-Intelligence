@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NuGetAudit>false</NuGetAudit>
+    <DisableTransitiveFrameworkReferenceDownloads>true</DisableTransitiveFrameworkReferenceDownloads>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+  <Target Name="RequireLocalReferences" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(LoaderCore)' == '' Or '$(GameInterop)' == ''"
+           Text="Set LoaderCore and GameInterop to the verified local reference directories." />
+    <Error Condition="'%(Reference.HintPath)' != '' And !Exists('%(Reference.HintPath)')"
+           Text="Missing verified reference %(Reference.HintPath)." />
+  </Target>
+  <ItemGroup>
+    <Reference Include="BepInEx.Core" HintPath="$(LoaderCore)/BepInEx.Core.dll" Private="false" />
+    <Reference Include="BepInEx.Unity.IL2CPP" HintPath="$(LoaderCore)/BepInEx.Unity.IL2CPP.dll" Private="false" />
+    <Reference Include="Il2CppInterop.Runtime" HintPath="$(LoaderCore)/Il2CppInterop.Runtime.dll" Private="false" />
+    <Reference Include="Runtime" HintPath="$(GameInterop)/Runtime.dll" Private="false" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(GameInterop)/UnityEngine.CoreModule.dll" Private="false" Aliases="UnityCore" />
+    <Reference Include="Unity.Netcode.Runtime" HintPath="$(GameInterop)/Unity.Netcode.Runtime.dll" Private="false" />
+    <Reference Include="Il2Cppmscorlib" HintPath="$(GameInterop)/Il2Cppmscorlib.dll" Private="false" />
+  </ItemGroup>
+</Project>
