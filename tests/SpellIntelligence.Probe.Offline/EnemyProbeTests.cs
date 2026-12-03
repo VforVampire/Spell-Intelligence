@@ -4,7 +4,7 @@ internal static class EnemyProbeTests
 {
     private static readonly EnemyIdentity First = new(12, 13, 14, 2, 0);
     private static readonly EnemyIdentity Second = First with { Health = 15 };
-    private static readonly EnemyVitals Valid = new(10, 12, 0, 0, 0);
+    private static readonly EnemyVitals Valid = new(10, 12, 4, 0, 0);
 
     internal static void Run()
     {
@@ -13,11 +13,11 @@ internal static class EnemyProbeTests
             "initial run gate prevents registry reads");
         provider.SetBoundary(10, 1, true);
         EnemyObservation initial = Sample(provider, 10, At(First));
-        Check(initial.Snapshot is { Status: EnemyStatus.Available, Vitals.Current: 0, Vitals.CachedContact: 0 },
-            "valid zero is available");
+        Check(initial.Snapshot is { Status: EnemyStatus.Available, Vitals.Current: 4, Vitals.CachedContact: 0 },
+            "positive HP is eligible with known zero contact damage");
         EnemyObservation partial = Sample(provider, 11, At(First, Valid with { CachedContact = null }));
         Check(partial.Snapshot is { Status: EnemyStatus.Partial, Reason: EnemyReason.MissingContactPayload,
-            Vitals.Current: 0, Vitals.CachedContact: null } &&
+            Vitals.Current: 4, Vitals.CachedContact: null } &&
             partial.Snapshot.EnemyLifecycle == initial.Snapshot.EnemyLifecycle, "missing payload is independent of zero");
 
         foreach (float invalid in new[] { -1f, float.NaN, float.NegativeInfinity, float.PositiveInfinity })
@@ -44,8 +44,26 @@ internal static class EnemyProbeTests
                 "a gap starts a fresh observed lifecycle");
         }
 
-        Check(Sample(provider, 23, At(Second)).Snapshot.Identity is null, "identity change clears before replacement");
-        Check(Sample(provider, 24, At(Second)).Snapshot.Identity == Second, "replacement acquired next sample");
+        EnemyReading zero = At(First, Valid with { Current = 0 });
+        Check(Sample(provider, 23, zero) is { Snapshot: { Reason: EnemyReason.ZeroCurrentHp,
+            Identity: null, Vitals: null }, ZeroHpCount: 1, FirstZeroHp.Vitals.Current: 0 },
+            "selected zero HP is diagnostic only");
+        Check(Sample(provider, 24, zero) is { Snapshot.Reason: EnemyReason.NoCandidate, ZeroHpCount: 1 },
+            "unselected zero HP cannot become a target");
+        EnemySnapshot before = Sample(provider, 25, At(First)).Snapshot;
+        var moved = new FakeRegistry(2, index => index == 0 ? At(Second) : At(First));
+        EnemySnapshot retained = provider.Sample(26, ref moved).Snapshot;
+        Check(retained.Identity == First && retained.EnemyLifecycle == before.EnemyLifecycle,
+            "retains eligible target after registry reorder");
+        var replacement = new FakeRegistry(2, index => index == 1 ? zero : At(Second, Valid with { Current = 9 }));
+        EnemyObservation replaced = provider.Sample(27, ref replacement);
+        Check(replaced is { Visited: 2, Snapshot.Vitals.Current: 9, ZeroHpCount: 1 } &&
+            replaced.Snapshot.Identity == Second && replaced.Snapshot.EnemyLifecycle > retained.EnemyLifecycle &&
+            replaced.FirstZeroHp?.Identity == First, "same-budget replacement does not inherit stale values");
+        Check(Sample(provider, 28, new EnemyReading(EnemyReason.None, Second)).Snapshot is
+            { Reason: EnemyReason.InvalidScalar, Identity: null, Vitals: null }, "missing health values clear target");
+        Check(provider.Clear(29, EnemyReason.InvalidScene) is { Identity: null, Vitals: null },
+            "scene gate clears presentation");
         provider.SetBoundary(25, 2, true);
         Check(provider.Snapshot.Identity is null && provider.Snapshot.RunLifecycle == 2, "new run clears immediately");
         Sample(provider, 26, At(First));
@@ -60,6 +78,11 @@ internal static class EnemyProbeTests
         Check(provider.Sample(32, ref registry) is { Visited: 1, ValidCandidates: 1 }, "cursor reaches later slot");
         Check(provider.Sample(33, ref registry) is { Visited: 1, ValidCandidates: 1 }, "tracking hint");
         Check(registry.Visited.Take(65).SequenceEqual(Enumerable.Range(0, 65)), "no gaps in stable registry");
+        var displaced = new FakeRegistry(65, index => index == 0 ? At(Second) : new(EnemyReason.DifferentArchetype));
+        EnemyObservation boundedReplacement = provider.Sample(33, ref displaced);
+        Check(boundedReplacement.Visited == 32 && boundedReplacement.Snapshot.Identity == Second &&
+            displaced.Visited[0] == 64 && displaced.Visited.Distinct().Count() == 32,
+            "hint and replacement share one capped traversal");
 
         var small = new FakeRegistry(3, _ => new(EnemyReason.DifferentIdentity));
         Check(provider.Sample(34, ref small) is { Visited: 3, Snapshot.Reason: EnemyReason.SelectionNotObserved } &&
@@ -84,14 +107,15 @@ internal static class EnemyProbeTests
         var clock = new MissionClockProvider();
         var clockRun = new RunIdentity(1, 1);
         clock.Sample(41, () => new(clockRun, 1, ClockReason.Inactive));
-        var throwing = new FakeRegistry(1, _ => throw new InvalidOperationException());
+        Sample(provider, 41, At(First));
+        var throwing = new FakeRegistry(2, index => index == 0 ? At(Second) : throw new InvalidOperationException());
         provider.Sample(41, ref throwing);
         provider.SetBoundary(42, 5, true);
         Check(provider.Snapshot is { Status: EnemyStatus.Faulted, Identity: null } &&
             provider.Sample(42, ref throwing).Snapshot.Reason == EnemyReason.ReadFailed &&
-            throwing.Visited.Count == 1 &&
+            throwing.Visited.SequenceEqual(new[] { 0, 1 }) &&
             clock.Sample(42, () => new(clockRun, 2, ClockReason.Inactive)).Seconds == 2,
-            "enemy fault does not invalidate the clock");
+            "fault discards pending replacement, latches enemy and preserves the clock");
 
         var cadence = new SampleCadence(500);
         Check(cadence.TryTake(0) && !cadence.TryTake(250) && cadence.TryTake(500) &&

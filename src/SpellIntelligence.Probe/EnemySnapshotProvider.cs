@@ -6,7 +6,7 @@ internal enum EnemyReason
     None, NoRun, InvalidScene, RegistryUnavailable, RegistryChanged, NoCandidate, SelectionNotObserved,
     EnemyMissing, DifferentArchetype, MissingHitbox, MissingHealth, WrongHealthType, NotSpawned,
     NotOwned, NetworkMismatch, InvalidIdentity, DifferentIdentity, Boss, InvalidScalar,
-    MaximumUninitialized, CurrentExceedsMaximum, MissingContactPayload, ReadFailed, Teardown
+    MaximumUninitialized, CurrentExceedsMaximum, MissingContactPayload, ReadFailed, Teardown, ZeroCurrentHp
 }
 
 internal readonly record struct EnemyIdentity(int Enemy, int Hitbox, int Health, ulong Network, int Archetype);
@@ -17,7 +17,7 @@ internal readonly record struct EnemyReading(EnemyReason Reason, EnemyIdentity? 
 internal readonly record struct EnemySnapshot(long Timestamp, long RunLifecycle, long? EnemyLifecycle,
     EnemyStatus Status, EnemyReason Reason, EnemyIdentity? Identity, EnemyVitals? Vitals);
 internal readonly record struct EnemyObservation(EnemySnapshot Snapshot, int? RegistrySize, int Visited,
-    int ValidCandidates, ulong RejectionMask);
+    int ValidCandidates, ulong RejectionMask, int ZeroHpCount = 0, EnemyReading? FirstZeroHp = null);
 
 internal interface IEnemyRegistry
 {
@@ -83,6 +83,12 @@ internal sealed class EnemySnapshotProvider
         int index = count == 0 ? 0 : cursor % count;
         bool tryHint = hint >= 0;
         int remaining = Math.Min(count, VisitLimit);
+        EnemyReading? candidate = null;
+        int candidateIndex = -1;
+        int eligible = 0;
+        int zeroCount = 0;
+        EnemyReading? firstZero = null;
+        EnemyReason missing = tracking.HasValue ? EnemyReason.SelectionNotObserved : EnemyReason.NoCandidate;
         while (visited < remaining)
         {
             int current = index;
@@ -103,40 +109,57 @@ internal sealed class EnemySnapshotProvider
             if (registry.Count != count)
                 return new(Clear(now, EnemyReason.RegistryChanged), count, visited, 0, reasons);
             visited++;
-            EnemyReading reading = registry.Read(current, tracking);
+            // A single read can supply either the retained target or a fallback.
+            EnemyReading reading = registry.Read(current, null);
             EnemyReason reason = reading.Reason;
             if (reason == EnemyReason.None)
             {
-                if (reading.Identity is not EnemyIdentity identity ||
-                    (tracking.HasValue && tracking.Value != identity))
+                if (reading.Identity is not EnemyIdentity identity)
                 {
-                    reason = EnemyReason.DifferentIdentity;
+                    reason = EnemyReason.InvalidIdentity;
                 }
                 else
                 {
                     reason = Validate(reading.Vitals);
                     if (reason is EnemyReason.None or EnemyReason.MissingContactPayload)
                     {
-                        if (registry.Count != count)
-                            return new(Clear(now, EnemyReason.RegistryChanged), count, visited, 0, reasons);
-                        if (!tracking.HasValue)
-                            enemyLifecycle++;
-                        selected = identity;
-                        lastIndex = current;
-                        var status = reason == EnemyReason.None ? EnemyStatus.Available : EnemyStatus.Partial;
-                        Snapshot = new(now, runLifecycle, enemyLifecycle, status, reason, identity, reading.Vitals);
-                        return new(Snapshot, count, visited, 1, reasons);
+                        if (reading.Vitals!.Value.Current > 0)
+                        {
+                            eligible++;
+                            bool preferred = !tracking.HasValue || tracking == identity;
+                            if (preferred || !candidate.HasValue)
+                            {
+                                candidate = reading with { Reason = reason };
+                                candidateIndex = current;
+                            }
+                            if (preferred)
+                                break;
+                            continue;
+                        }
+                        zeroCount++;
+                        firstZero ??= reading with { Reason = reason };
+                        reason = EnemyReason.ZeroCurrentHp;
                     }
 
-                    if (tracking.HasValue)
-                        return new(Clear(now, reason), count, visited, 0, reasons | Mask(reason));
+                    if (tracking == identity)
+                        missing = reason;
                 }
             }
             reasons |= Mask(reason);
         }
 
-        EnemyReason missing = tracking.HasValue ? EnemyReason.SelectionNotObserved : EnemyReason.NoCandidate;
-        return new(Clear(now, missing), count, visited, 0, reasons);
+        if (visited > 0 && registry.Count != count)
+            return new(Clear(now, EnemyReason.RegistryChanged), count, visited, 0, reasons);
+        if (candidate is not EnemyReading replacement)
+            return new(Clear(now, missing), count, visited, 0, reasons, zeroCount, firstZero);
+
+        if (tracking != replacement.Identity)
+            enemyLifecycle++;
+        selected = replacement.Identity;
+        lastIndex = candidateIndex;
+        var status = replacement.Reason == EnemyReason.None ? EnemyStatus.Available : EnemyStatus.Partial;
+        Snapshot = new(now, runLifecycle, enemyLifecycle, status, replacement.Reason, selected, replacement.Vitals);
+        return new(Snapshot, count, visited, eligible, reasons, zeroCount, firstZero);
     }
 
     private static ulong Mask(EnemyReason reason) => 1UL << (int)reason;

@@ -43,7 +43,9 @@ internal sealed class EnemyDiagnostics
         writer.WriteLine("record,timestamp,run_lifecycle,run_scene,run_instance,enemy_lifecycle,status,reason,enemy," +
             "hitbox,health,network,archetype,base_max,effective_max,current,configured_contact,cached_contact," +
             "registry_size,entries_visited,valid_candidates,rejection_mask,interval_ticks,total_ticks,scalar_ticks," +
-            "scan_and_gate_ticks,managed_bytes,skipped_intervals");
+            "scan_and_gate_ticks,managed_bytes,skipped_intervals,raw_zero_hp_count,raw_zero_hp_reason," +
+            "raw_zero_hp_enemy,raw_zero_hp_hitbox,raw_zero_hp_health,raw_zero_hp_network,raw_zero_hp_archetype," +
+            "raw_zero_hp_effective_max,raw_zero_hp_current");
         Write(writer, "first", first);
         Write(writer, "first_active", firstActive);
         Write(writer, "first_selected", firstSelected);
@@ -61,7 +63,10 @@ internal sealed class EnemyDiagnostics
         EnemySnapshot snapshot = result.Snapshot;
         EnemyIdentity? id = snapshot.Identity;
         EnemyVitals? hp = snapshot.Vitals;
+        EnemyReading? zero = result.FirstZeroHp;
+        EnemyIdentity? zeroId = zero?.Identity;
+        EnemyVitals? zeroVitals = zero?.Vitals;
         writer.WriteLine(string.Create(CultureInfo.InvariantCulture,
-            $"{kind},{snapshot.Timestamp},{snapshot.RunLifecycle},{row.Run?.Scene},{row.Run?.Instance},{snapshot.EnemyLifecycle},{snapshot.Status},{snapshot.Reason},{id?.Enemy},{id?.Hitbox},{id?.Health},{id?.Network},{id?.Archetype},{hp?.BaseMax:R},{hp?.EffectiveMax:R},{hp?.Current:R},{hp?.ConfiguredContact:R},{hp?.CachedContact:R},{result.RegistrySize},{result.Visited},{result.ValidCandidates},{result.RejectionMask:X},{row.IntervalTicks},{row.TotalTicks},{row.ScalarTicks},{row.TotalTicks - row.ScalarTicks},{row.ManagedBytes},{row.Skipped}"));
+            $"{kind},{snapshot.Timestamp},{snapshot.RunLifecycle},{row.Run?.Scene},{row.Run?.Instance},{snapshot.EnemyLifecycle},{snapshot.Status},{snapshot.Reason},{id?.Enemy},{id?.Hitbox},{id?.Health},{id?.Network},{id?.Archetype},{hp?.BaseMax:R},{hp?.EffectiveMax:R},{hp?.Current:R},{hp?.ConfiguredContact:R},{hp?.CachedContact:R},{result.RegistrySize},{result.Visited},{result.ValidCandidates},{result.RejectionMask:X},{row.IntervalTicks},{row.TotalTicks},{row.ScalarTicks},{row.TotalTicks - row.ScalarTicks},{row.ManagedBytes},{row.Skipped},{result.ZeroHpCount},{zero?.Reason},{zeroId?.Enemy},{zeroId?.Hitbox},{zeroId?.Health},{zeroId?.Network},{zeroId?.Archetype},{zeroVitals?.EffectiveMax:R},{zeroVitals?.Current:R}"));
     }
 }
