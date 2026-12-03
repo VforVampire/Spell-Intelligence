@@ -73,3 +73,5 @@ The offline-verified implementation follows `Enemy.hitbox → Hitbox.HealthConta
 ## SI-T010 player defense
 
 VERIFIED statically on build 27031902. The concrete owner health container exposes synchronized current/max HP. Its effective Armor source is character stat 14 through the injected stats receiver. The ordinary contact path includes admission, isolated armor, payload-dependent modifiers, dodge, target multipliers, resistance, a damage floor, defensive upgrades and overrides. `DamageResult`, display amount and clamped owner HP loss are separate. Armor-only reduction and EHP are DERIVED under the isolated model. General incoming HP loss and guaranteed survivability remain UNKNOWN. [Player defense and effective HP](DEFENSE_INTELLIGENCE.md)
+
+SI-T011 adds an offline-verified candidate probe for the active run, local spawned owner actor, linked health and assigned owner stats. It separately gates direct HP/flags and effective Armor/Dodge. Isolated EHP remains conditional on valid active HP and Armor. Live defense reads and runtime costs are UNKNOWN. [Defense runtime plan and bindings](DEFENSE_RUNTIME_VALIDATION.md)

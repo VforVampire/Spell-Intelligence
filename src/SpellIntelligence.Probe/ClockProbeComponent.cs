@@ -18,6 +18,7 @@ public sealed class ClockProbeComponent : MonoBehaviour
     private readonly SampleCadence cadence = new((Stopwatch.Frequency + 3) / 4);
     private HudDiagnostics? diagnostics;
     private EnemyProbe? enemyProbe;
+    private DefenseProbe? defenseProbe;
     private readonly Func<ClockReading> read = ReadClock;
     private ManualLogSource? log;
     private int unityThread;
@@ -25,7 +26,8 @@ public sealed class ClockProbeComponent : MonoBehaviour
 
     public ClockProbeComponent(IntPtr pointer) : base(pointer) { }
 
-    internal void Configure(ManualLogSource logger, HudDiagnostics? recorder, bool hidden, string? enemyDirectory)
+    internal void Configure(ManualLogSource logger, HudDiagnostics? recorder, bool hidden, string? enemyDirectory,
+        string? defenseDirectory, bool defenseStats)
     {
         log = logger;
         diagnostics = recorder;
@@ -40,6 +42,17 @@ public sealed class ClockProbeComponent : MonoBehaviour
             catch (Exception error)
             {
                 logger.LogError($"Enemy probe initialization failed ({error.GetType().Name}).");
+            }
+        }
+        if (defenseDirectory is not null)
+        {
+            try
+            {
+                defenseProbe = new DefenseProbe(defenseDirectory, defenseStats);
+            }
+            catch (Exception error)
+            {
+                logger.LogError($"Defense probe initialization failed ({error.GetType().Name}).");
             }
         }
     }
@@ -77,17 +90,19 @@ public sealed class ClockProbeComponent : MonoBehaviour
         if (!cadence.TryTake(now))
             return;
 
+        bool takeDefense = defenseProbe?.Take(now) == true;
         ClockSnapshot snapshot;
+        RunManager? receiver = null;
         if (diagnostics is null)
         {
-            snapshot = provider.Sample(now, read);
+            snapshot = takeDefense ? SampleWithReceiver(now, out receiver) : provider.Sample(now, read);
             presentation.Apply(snapshot);
         }
         else
         {
             long bytesBefore = GC.GetAllocatedBytesForCurrentThread();
             long begin = Stopwatch.GetTimestamp();
-            snapshot = provider.Sample(now, read);
+            snapshot = takeDefense ? SampleWithReceiver(now, out receiver) : provider.Sample(now, read);
             long end = Stopwatch.GetTimestamp();
             long afterSample = GC.GetAllocatedBytesForCurrentThread();
             presentation.Apply(snapshot);
@@ -101,10 +116,22 @@ public sealed class ClockProbeComponent : MonoBehaviour
             log.LogError($"Clock probe stopped ({snapshot.Reason}).");
         }
         enemyProbe?.Observe(now, snapshot, provider.ActiveRun);
+        defenseProbe?.Observe(now, takeDefense, snapshot, provider.ActiveRun, receiver);
     }
 
-    private static ClockReading ReadClock()
+    private ClockSnapshot SampleWithReceiver(long now, out RunManager? receiver)
     {
+        RunManager? current = null;
+        ClockSnapshot snapshot = provider.Sample(now, () => ReadClock(out current));
+        receiver = current;
+        return snapshot;
+    }
+
+    private static ClockReading ReadClock() => ReadClock(out _);
+
+    private static ClockReading ReadClock(out RunManager? receiver)
+    {
+        receiver = null;
         RunManager? manager = NetworkSingleton<RunManager>.Instance;
         if (manager is null || !manager)
             return new(null, 0, ClockReason.MissingOrDestroyed);
@@ -122,6 +149,7 @@ public sealed class ClockProbeComponent : MonoBehaviour
             return new(null, 0, ClockReason.Inactive);
 
         var run = new RunIdentity(owner.handle, manager.GetInstanceID());
+        receiver = manager;
         return new(run, manager.GetCurrentRunTimeInSeconds(), ClockReason.Inactive);
     }
 
@@ -169,6 +197,17 @@ public sealed class ClockProbeComponent : MonoBehaviour
             catch (Exception error)
             {
                 log?.LogError($"Enemy diagnostic export failed ({error.GetType().Name}).");
+            }
+        }
+        if (defenseProbe is not null && Environment.CurrentManagedThreadId == unityThread)
+        {
+            try
+            {
+                defenseProbe.Export(Stopwatch.GetTimestamp());
+            }
+            catch (Exception error)
+            {
+                log?.LogError($"Defense diagnostic export failed ({error.GetType().Name}).");
             }
         }
         if (log is null || diagnostics is null)

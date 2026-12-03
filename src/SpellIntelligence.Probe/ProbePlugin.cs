@@ -12,7 +12,7 @@ using UnityCore::UnityEngine;
 
 namespace SpellIntelligence;
 
-[BepInPlugin("spellintelligence.clock.probe", "Spell Intelligence", "0.3.0")]
+[BepInPlugin("spellintelligence.clock.probe", "Spell Intelligence", "0.4.0")]
 public sealed class ProbePlugin : BasePlugin
 {
     public override void Load()
@@ -25,8 +25,11 @@ public sealed class ProbePlugin : BasePlugin
             bool diagnostics = File.Exists(Path.Combine(work, "si-t006-hud-diagnostics"));
             bool hideHud = diagnostics && File.Exists(Path.Combine(work, "si-t006-hud-hidden"));
             string? enemyDirectory = File.Exists(Path.Combine(work, "si-t009-enemy-diagnostics")) ? work : null;
+            string? defenseDirectory = File.Exists(Path.Combine(work, "si-t011-defense-diagnostics")) ? work : null;
+            bool defenseStats = defenseDirectory is not null &&
+                File.Exists(Path.Combine(work, "si-t011-defense-stats"));
             AddComponent<ClockProbeComponent>().Configure(Log, diagnostics ? new HudDiagnostics(work) : null, hideHud,
-                enemyDirectory);
+                enemyDirectory, defenseDirectory, defenseStats);
         }
         catch (Exception error)
         {

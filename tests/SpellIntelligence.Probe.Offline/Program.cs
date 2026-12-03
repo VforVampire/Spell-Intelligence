@@ -73,6 +73,7 @@ foreach (float invalid in new[] { -1f, float.NaN, float.PositiveInfinity, float.
 
 Console.WriteLine("PASS: provider, cadence, diagnostic overwrite, HUD formatting and presentation state.");
 EnemyProbeTests.Run();
+DefenseProbeTests.Run();
 
 static void Check(bool ok, string name)
 {

@@ -12,5 +12,8 @@
     <Compile Include="../../src/SpellIntelligence.Probe/MissionClockPresentation.cs" Link="MissionClockPresentation.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/EnemySnapshotProvider.cs" Link="EnemySnapshotProvider.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/EnemyDiagnostics.cs" Link="EnemyDiagnostics.cs" />
+    <Compile Include="../../src/SpellIntelligence.Probe/DefenseSnapshotProvider.cs" Link="DefenseSnapshotProvider.cs" />
+    <Compile Include="../../src/SpellIntelligence.Probe/DefenseSelection.cs" Link="DefenseSelection.cs" />
+    <Compile Include="../../src/SpellIntelligence.Probe/DefenseDiagnostics.cs" Link="DefenseDiagnostics.cs" />
   </ItemGroup>
 </Project>
