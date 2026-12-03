@@ -36,3 +36,5 @@ SI-AR-008 accepted [offline enemy discovery](reports/SI-TR-008.md) at 97/100. It
 [SI-T012](reports/SI-TR-012.md) measured four natural HUD paints in one controlled solo run. The first Label interval contained most of the observed first-paint delay. SI-AR-012 accepted that scoped result at 96/100. The cause remains unresolved and the test has been rolled back.
 
 [SI-T013](reports/SI-TR-013.md) was accepted at 96/100 for offline feasibility. A narrow WPR capture could correlate CLR activity and thread scheduling around the first label. Collection requires explicit system-wide tracing authorization.
+
+[SI-T014](reports/SI-TR-014.md) stopped at the mandatory capture deadline gate and verified rollback. [SI-AR-014](tasks/SI-T014.md#si-ar-014-management-closure) closes the task as BLOCKED / DEFERRED TO PHASE 7. The startup delay's root cause remains UNKNOWN. Any future experiment requires separate authorization.
