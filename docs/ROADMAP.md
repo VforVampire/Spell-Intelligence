@@ -32,3 +32,5 @@ SI-AR-008 accepted [offline enemy discovery](reports/SI-TR-008.md) at 97/100. It
 [SI-T010](reports/SI-TR-010.md) maps the ordinary contact-to-player damage path and distinguishes isolated armor-only EHP from conditional per-hit mitigation. SI-AR-010 accepted the offline discovery at 97/100. A player defense probe awaits separate approval.
 
 [SI-T011](reports/SI-TR-011.md) implements the bounded owner snapshot and opt-in defense diagnostics. One controlled solo session observed both defense stages alongside the clock and enemy probes. Rollback was verified. SI-AR-011 accepted this scope at 95/100.
+
+[SI-T012](reports/SI-TR-012.md) measured four natural HUD paints in one controlled solo run. The first Label interval contained most of the observed first-paint delay. SI-AR-012 accepted that scoped result at 96/100. The cause remains unresolved and the test has been rolled back.

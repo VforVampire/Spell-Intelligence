@@ -11,7 +11,7 @@ internal sealed class EnemyProbe
 
     internal EnemyProbe(string directory) => diagnostics = new(directory);
 
-    internal void Observe(long now, ClockSnapshot clock, RunIdentity? run)
+    internal void Observe(long now, ClockSnapshot clock, RunIdentity? run, StartupProfiler? startup)
     {
         if (provider.Snapshot.Status == EnemyStatus.Faulted)
             return;
@@ -48,6 +48,14 @@ internal sealed class EnemyProbe
         var row = new EnemyDiagnosticRow(observation, run, interval, elapsed, registry.ScalarTicks,
             GC.GetAllocatedBytesForCurrentThread() - allocated, cadence.Skipped);
         diagnostics.Record(row, active);
+        if (startup?.Needs(StartupAnchor.FirstSelectedEnemy) == true)
+        {
+            startup.Record(StartupAnchor.FirstEnemy, begin, elapsed, row.ManagedBytes);
+            if (active)
+                startup.Record(StartupAnchor.FirstActiveEnemy, begin, elapsed, row.ManagedBytes);
+            if (observation.Snapshot.Identity.HasValue)
+                startup.Record(StartupAnchor.FirstSelectedEnemy, begin, elapsed, row.ManagedBytes);
+        }
     }
 
     internal void Export(long now)

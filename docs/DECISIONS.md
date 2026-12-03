@@ -22,3 +22,4 @@
 | SI-T009 | ACCEPTED, 95/100 scoped | [SI-AR-009](reports/SI-TR-009.md#si-ar-009-scoped-acceptance) covers a single controlled Crabling session on build 27031902. SI-CR-009 scored the independent source review 96/100. |
 | SI-T010 | ACCEPTED, 97/100 offline scope | [SI-AR-010](reports/SI-TR-010.md#si-ar-010-scoped-acceptance) covers the ordinary contact damage path, candidate owner defense reads and isolated armor-only calculations. |
 | SI-T011 | ACCEPTED, 95/100 scoped | [SI-AR-011](reports/SI-TR-011.md#si-ar-011-scoped-acceptance) accepts both defense stages for one solo session on build 27031902. SI-CR-011 scored the source review 96/100. |
+| SI-T012 | ACCEPTED, 96/100 scoped | [SI-AR-012](reports/SI-TR-012.md#si-ar-012-scoped-acceptance) covers startup instrumentation and first-paint attribution within one solo run. SI-CR-012 scored the source review 97/100. Root cause remains UNKNOWN. |

@@ -18,7 +18,7 @@ internal sealed class DefenseProbe
     }
     internal bool Take(long now) => !directFault && cadence.TryTake(now);
 
-    internal void Observe(long now, bool take, ClockSnapshot clock, RunIdentity? run, RunManager? manager)
+    internal void Observe(long now, bool take, ClockSnapshot clock, RunIdentity? run, RunManager? manager, StartupProfiler? startup)
     {
         bool active = clock.Status == ClockStatus.Available && run.HasValue;
         provider.Boundary(now, clock.Lifecycle, active);
@@ -47,12 +47,12 @@ internal sealed class DefenseProbe
         DefenseSnapshot snapshot = provider.Apply(now, direct);
         long directTicks = Stopwatch.GetTimestamp() - begin;
         long directBytes = GC.GetAllocatedBytesForCurrentThread() - allocation;
-        long statTicks = 0, statBytes = 0;
+        long statBegin = 0, statTicks = 0, statBytes = 0;
 
         if (enableStats && !statFault && identity is not null && health is not null &&
             snapshot.Current.HasValue && snapshot.Maximum.HasValue)
         {
-            long statBegin = Stopwatch.GetTimestamp();
+            statBegin = Stopwatch.GetTimestamp();
             long statAllocation = GC.GetAllocatedBytesForCurrentThread();
             DefenseValue armor = default, dodge = default;
             DefenseStatGate gate;
@@ -78,6 +78,14 @@ internal sealed class DefenseProbe
         }
         diagnostics.Record(new(snapshot, identities, actors, stats, interval, directTicks, statTicks,
             Stopwatch.GetTimestamp() - begin, directBytes, statBytes, cadence.Skipped), active);
+        if (startup?.Needs(StartupAnchor.FirstDefenseStats) == true)
+        {
+            startup.Record(StartupAnchor.FirstDefense, begin, directTicks, directBytes);
+            if (active)
+                startup.Record(StartupAnchor.FirstActiveDefense, begin, directTicks, directBytes);
+            if (snapshot.Armor.Status == DefenseStatStatus.Valid || snapshot.Dodge.Status == DefenseStatStatus.Valid)
+                startup.Record(StartupAnchor.FirstDefenseStats, statBegin, statTicks, statBytes);
+        }
     }
 
     internal void Export(long now) => diagnostics.Export(provider.Clear(now, DefenseReason.Teardown));

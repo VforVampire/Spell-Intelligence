@@ -15,5 +15,6 @@
     <Compile Include="../../src/SpellIntelligence.Probe/DefenseSnapshotProvider.cs" Link="DefenseSnapshotProvider.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/DefenseSelection.cs" Link="DefenseSelection.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/DefenseDiagnostics.cs" Link="DefenseDiagnostics.cs" />
+    <Compile Include="../../src/SpellIntelligence.Probe/StartupProfiler.cs" Link="StartupProfiler.cs" />
   </ItemGroup>
 </Project>
