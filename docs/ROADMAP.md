@@ -34,3 +34,5 @@ SI-AR-008 accepted [offline enemy discovery](reports/SI-TR-008.md) at 97/100. It
 [SI-T011](reports/SI-TR-011.md) implements the bounded owner snapshot and opt-in defense diagnostics. One controlled solo session observed both defense stages alongside the clock and enemy probes. Rollback was verified. SI-AR-011 accepted this scope at 95/100.
 
 [SI-T012](reports/SI-TR-012.md) measured four natural HUD paints in one controlled solo run. The first Label interval contained most of the observed first-paint delay. SI-AR-012 accepted that scoped result at 96/100. The cause remains unresolved and the test has been rolled back.
+
+[SI-T013](reports/SI-TR-013.md) was accepted at 96/100 for offline feasibility. A narrow WPR capture could correlate CLR activity and thread scheduling around the first label. Collection requires explicit system-wide tracing authorization.
