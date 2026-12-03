@@ -167,7 +167,7 @@ internal static class EnemyDiscoveryTests
             return index == targetIndex ? Target : Unsupported;
         }
 
-        public readonly EnemyDiscoveryReading ReadDiscovery(int index)
+        public readonly EnemyDiscoveryReading ReadDiscovery(int index, bool catalogOnly = false)
         {
             Extra.Add(index);
             if (ThrowOnExtra)

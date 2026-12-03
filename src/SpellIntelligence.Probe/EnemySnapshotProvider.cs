@@ -13,7 +13,8 @@ internal readonly record struct EnemyIdentity(int Enemy, int Hitbox, int Health,
 internal readonly record struct EnemyVitals(float BaseMax, float EffectiveMax, float Current,
     float ConfiguredContact, float? CachedContact);
 internal readonly record struct EnemyReading(EnemyReason Reason, EnemyIdentity? Identity = null,
-    EnemyVitals? Vitals = null, int? ObservedArchetype = null, EnemyGate Gate = EnemyGate.NotRead);
+    EnemyVitals? Vitals = null, int? ObservedArchetype = null, EnemyGate Gate = EnemyGate.NotRead,
+    CatalogReceiver Receiver = CatalogReceiver.Unchecked);
 internal readonly record struct EnemySnapshot(long Timestamp, long RunLifecycle, long? EnemyLifecycle,
     EnemyStatus Status, EnemyReason Reason, EnemyIdentity? Identity, EnemyVitals? Vitals);
 internal readonly record struct EnemyObservation(EnemySnapshot Snapshot, int? RegistrySize, int Visited,

@@ -46,3 +46,11 @@ After separate implementation and runtime authorization, one normal owner-operat
 ## SI-T017-R01 diagnostic evidence path
 
 SI-AR-017 approved an alternate experiment while the static prefab gate remains unresolved. Candidate enum IDs 1 FleshCrab, 2 Tripod and 3 Snipjaw enter an opt-in diagnostic review path. ID 0 Crabling remains the target provider's sole admitted type and also serves as a discovery reference. See [SI-TR-017-R01](../reports/SI-TR-017-R01.md) for the exact receiver gate, shared-budget implementation, retention and staged approval. Production admission and type aggregation remain pending.
+
+## SI-T017-R02 catalog
+
+The functional catalog accepts only enum IDs 0 Crabling and 1 FleshCrab after exact-class attestation on the build-matched linked health receiver. It stores the latest materialized maximum HP and optional cached source contact by compound identity. Current HP gates admission and is absent from the catalog snapshot. Rows have fixed type order and separate HP and contact counts, ranges, and current-acquisition counts. Equal endpoints expose a single-value state.
+
+The 128-entry store expires rows at three seconds from their last observation. An updated key replaces its prior values. A fully confirmed replacement of the same enemy instance ID supersedes the previous compound key. Positive evidence of ineligibility can invalidate the matching key. Absence or movement between registry slots leaves an observation to expire. Eviction chooses the least recently observed entry with observation order breaking ties. Each snapshot reports registry size, primary and supplemental visits, expiry and eviction.
+
+The catalog uses the exact-class subset of already-read primary observations and at most eight unvisited supplemental slots from the remaining shared budget. The separate rotating cursor advances independently of target selection. Historical verbose discovery can still use its existing residual budget and broader diagnostic whitelist. The catalog continues to enforce its own two-type scope. The independent catalog marker enables bounded timing and snapshot export. [Implementation and proposed runtime gate](../reports/SI-TR-017-R02.md)

@@ -1,0 +1,76 @@
+using System.Diagnostics;
+using System.Globalization;
+
+namespace SpellIntelligence;
+
+internal sealed class EnemyCatalogDiagnostics
+{
+    internal const string Marker = "si-t017-r02-enemy-catalog-diagnostics";
+    internal const int Capacity = 1024;
+    private readonly string directory;
+    private readonly DateTime utcOrigin = DateTime.UtcNow;
+    private readonly long originTick = Stopwatch.GetTimestamp();
+    private readonly DiagnosticBuffer<Work> records = new(Capacity);
+    private long publicationTicks, publicationBytes;
+
+    internal EnemyCatalogDiagnostics(string directory) => this.directory = directory;
+
+    internal static string? Destination(string root, Func<string, bool> exists)
+        => exists(Path.Combine(root, Marker)) ? Path.Combine(root, "SI-T017-R02") : null;
+
+    internal void Record(in EnemyCatalogSnapshot snapshot, long functionalTicks, long functionalBytes, bool verboseDiscovery)
+    {
+        long allocated = GC.GetAllocatedBytesForCurrentThread();
+        long start = Stopwatch.GetTimestamp();
+        records.Add(new(snapshot, functionalTicks, functionalBytes, verboseDiscovery));
+        publicationTicks += Stopwatch.GetTimestamp() - start;
+        publicationBytes += GC.GetAllocatedBytesForCurrentThread() - allocated;
+    }
+
+    internal void Export(EnemyTypeCatalog catalog)
+    {
+        string prefix = $"si-t017-r02-catalog-{utcOrigin:yyyyMMdd-HHmmssfff}-{Environment.ProcessId}";
+        using var samples = Open(prefix + "-samples.csv");
+        using var history = Open(prefix + "-history.csv");
+        WriteTo(samples, history, catalog);
+    }
+
+    internal void WriteTo(TextWriter samples, TextWriter history, EnemyTypeCatalog catalog)
+    {
+        samples.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"# ticks_per_second={Stopwatch.Frequency},utc_origin={utcOrigin:O},origin_tick={originTick},total={records.Total},overwritten={records.Overwritten},publication_ticks={publicationTicks},publication_bytes={publicationBytes}"));
+        samples.WriteLine("tick,run,scene,registry_size,primary_visits,supplemental_visits,coverage,expired,evicted,functional_ticks,functional_bytes,verbose_discovery," +
+            "crabling_hp_min,crabling_hp_max,crabling_contact_min,crabling_contact_max,crabling_hp_count,crabling_contact_count,crabling_fresh_hp_count,crabling_fresh_contact_count,crabling_latest_tick," +
+            "fleshcrab_hp_min,fleshcrab_hp_max,fleshcrab_contact_min,fleshcrab_contact_max,fleshcrab_hp_count,fleshcrab_contact_count,fleshcrab_fresh_hp_count,fleshcrab_fresh_contact_count,fleshcrab_latest_tick");
+        for (int i = 0; i < records.Count; i++)
+        {
+            Work row = records.GetRetained(i);
+            EnemyCatalogSnapshot s = row.Snapshot;
+            samples.Write(string.Create(CultureInfo.InvariantCulture,
+                $"{s.Tick},{s.Run},{s.Scene},{s.RegistrySize},{s.PrimaryVisits},{s.SupplementalVisits},{s.Coverage},{s.Expired},{s.Evicted},{row.FunctionalTicks},{row.FunctionalBytes},{row.VerboseDiscovery},"));
+            WriteType(samples, s.Crabling);
+            samples.Write(',');
+            WriteType(samples, s.FleshCrab);
+            samples.WriteLine();
+        }
+
+        history.WriteLine("archetype,eligible_observations,contact_observations,first_tick,first_run,first_scene,first_enemy,first_hitbox,first_health,first_network,first_max_hp,first_source_contact");
+        for (int i = 0; i < 2; i++)
+        {
+            EnemyCatalogHistory total = catalog.History(i);
+            EnemyCatalogWitness? first = total.FirstSuccess;
+            history.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"{i},{total.EligibleObservations},{total.ContactObservations},{first?.Tick},{first?.Run},{first?.Scene},{first?.Identity.Enemy},{first?.Identity.Hitbox},{first?.Identity.Health},{first?.Identity.Network},{first?.MaxHp:R},{first?.Contact:R}"));
+        }
+    }
+
+    private StreamWriter Open(string name)
+        => new(new FileStream(Path.Combine(directory, name), FileMode.CreateNew, FileAccess.Write));
+
+    private static void WriteType(TextWriter writer, EnemyCatalogType row)
+        => writer.Write(string.Create(CultureInfo.InvariantCulture,
+            $"{row.EffectiveMaxHp?.Minimum:R},{row.EffectiveMaxHp?.Maximum:R},{row.SourceContact?.Minimum:R},{row.SourceContact?.Maximum:R},{row.HpCount},{row.ContactCount},{row.FreshHpCount},{row.FreshContactCount},{row.LastObservedTick}"));
+
+    private readonly record struct Work(EnemyCatalogSnapshot Snapshot, long FunctionalTicks,
+        long FunctionalBytes, bool VerboseDiscovery);
+}

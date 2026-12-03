@@ -44,3 +44,5 @@ SI-AR-008 accepted [offline enemy discovery](reports/SI-TR-008.md) at 97/100. It
 [SI-T017](reports/SI-TR-017.md) reached the multi-archetype evidence gate. The current catalog design stays pending while a second type's concrete prefab and health receiver remain unverified. Accepted target acquisition and the combined HUD remain in place.
 
 [SI-T017-R01](reports/SI-TR-017-R01.md) was accepted at 94/100 for guarded diagnostic discovery. FleshCrab is eligible for scoped catalog implementation through the exact-class path. Combined acquisition missed its target and production runtime acceptance remains pending.
+
+[SI-AR-017-R02](reports/SI-TR-017-R02.md#si-ar-017-r02-management-acceptance) accepted the bounded two-type catalog and single-session functional performance at 95/100. Catalog continuity remains provisional. Phase 3 stays open and HUD integration remains a separate task.

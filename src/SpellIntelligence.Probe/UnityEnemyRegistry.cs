@@ -13,13 +13,15 @@ internal struct UnityEnemyRegistry : IEnemyRegistry, IEnemyDiscoveryRegistry
 {
     private readonly EnemyList? enemies;
     private readonly int sceneHandle;
+    private readonly bool attestPrimary;
     internal long ScalarTicks { get; private set; }
     public readonly int? Count => enemies?.Count;
 
-    internal UnityEnemyRegistry(EnemyList? enemies, int sceneHandle)
+    internal UnityEnemyRegistry(EnemyList? enemies, int sceneHandle, bool attestPrimary)
     {
         this.enemies = enemies;
         this.sceneHandle = sceneHandle;
+        this.attestPrimary = attestPrimary;
         ScalarTicks = 0;
     }
 
@@ -31,11 +33,12 @@ internal struct UnityEnemyRegistry : IEnemyRegistry, IEnemyDiscoveryRegistry
 
     public EnemyReading Read(int index, EnemyIdentity? selected)
     {
-        EnemyReading gate = ReadGates(index, selected, false, out Enemy? enemy, out EnemyHealthContainer? health);
+        EnemyReading gate = ReadGates(index, selected, false, false, out Enemy? enemy, out EnemyHealthContainer? health);
         if (gate.Reason != EnemyReason.None)
             return gate;
 
         long begin = Stopwatch.GetTimestamp();
+        EnemyReading reading;
         try
         {
             float effectiveMax = health!.MaxHealth;
@@ -43,17 +46,28 @@ internal struct UnityEnemyRegistry : IEnemyRegistry, IEnemyDiscoveryRegistry
             float baseMax = health.GetBaseMaxHealth();
             float contact = enemy!.contactDamage;
             float? cached = enemy.DamageInfo?.Damage;
-            return gate with { Vitals = new(baseMax, effectiveMax, current, contact, cached) };
+            reading = gate with { Vitals = new(baseMax, effectiveMax, current, contact, cached) };
         }
         finally
         {
             ScalarTicks += Stopwatch.GetTimestamp() - begin;
         }
+        if (!attestPrimary)
+            return reading;
+        try
+        {
+            return reading with { Receiver = ExactHealthClass(health!) ? CatalogReceiver.Exact : CatalogReceiver.Other };
+        }
+        catch (Exception)
+        {
+            // Catalog attestation may fail after the target read has completed.
+            return reading with { Receiver = CatalogReceiver.Faulted };
+        }
     }
 
-    public EnemyDiscoveryReading ReadDiscovery(int index)
+    public EnemyDiscoveryReading ReadDiscovery(int index, bool catalogOnly = false)
     {
-        EnemyReading gate = ReadGates(index, null, true, out Enemy? enemy, out EnemyHealthContainer? health);
+        EnemyReading gate = ReadGates(index, null, true, catalogOnly, out Enemy? enemy, out EnemyHealthContainer? health);
         if (gate.Reason != EnemyReason.None)
             return EnemyDiscoveryReading.FromTarget(gate);
 
@@ -72,7 +86,7 @@ internal struct UnityEnemyRegistry : IEnemyRegistry, IEnemyDiscoveryRegistry
         }
     }
 
-    private EnemyReading ReadGates(int index, EnemyIdentity? selected, bool discovery,
+    private EnemyReading ReadGates(int index, EnemyIdentity? selected, bool discovery, bool catalogOnly,
         out Enemy? enemy, out EnemyHealthContainer? health)
     {
         health = null;
@@ -81,7 +95,9 @@ internal struct UnityEnemyRegistry : IEnemyRegistry, IEnemyDiscoveryRegistry
             return new(EnemyReason.EnemyMissing, Gate: EnemyGate.EnemyObject);
         EnemyType archetype = enemy.EnemyType;
         int id = (int)archetype;
-        if (discovery ? !EnemyDiscovery.Allows(id) : archetype != EnemyType.Crabling)
+        bool allowed = !discovery ? archetype == EnemyType.Crabling
+            : catalogOnly ? EnemyTypeCatalog.Allows(id) : EnemyDiscovery.Allows(id);
+        if (!allowed)
             return Reject(EnemyReason.DifferentArchetype, EnemyGate.Archetype, id);
         if (!InScene(enemy))
             return Reject(EnemyReason.InvalidScene, EnemyGate.EnemyScene, id);
@@ -99,12 +115,8 @@ internal struct UnityEnemyRegistry : IEnemyRegistry, IEnemyDiscoveryRegistry
         health = linked.TryCast<EnemyHealthContainer>();
         if (health is null || !health)
             return Reject(EnemyReason.WrongHealthType, EnemyGate.HealthCast, id);
-        if (discovery)
-        {
-            IntPtr expected = Il2CppClassPointerStore<EnemyHealthContainer>.NativeClassPtr;
-            if (expected == IntPtr.Zero || IL2CPP.il2cpp_object_get_class(health.Pointer) != expected)
-                return Reject(EnemyReason.WrongHealthType, EnemyGate.ExactHealthClass, id);
-        }
+        if (discovery && !ExactHealthClass(health))
+            return Reject(EnemyReason.WrongHealthType, EnemyGate.ExactHealthClass, id);
         if (!InScene(hitbox) || !InScene(health))
             return Reject(EnemyReason.InvalidScene, EnemyGate.LinkedScene, id);
         if (!hitbox.IsSpawned || !health.IsSpawned)
@@ -121,9 +133,18 @@ internal struct UnityEnemyRegistry : IEnemyRegistry, IEnemyDiscoveryRegistry
             return Reject(EnemyReason.InvalidIdentity, EnemyGate.Identity, id);
         if (selected.HasValue && selected.Value != identity)
             return Reject(EnemyReason.DifferentIdentity, EnemyGate.Identity, id);
+        CatalogReceiver receiver = discovery ? CatalogReceiver.Exact : CatalogReceiver.Unchecked;
         if (health.IsBoss)
-            return Reject(EnemyReason.Boss, EnemyGate.BossFlag, id);
-        return new(EnemyReason.None, identity, ObservedArchetype: id, Gate: EnemyGate.ReceiverValidated);
+            return discovery || attestPrimary
+                ? new(EnemyReason.Boss, identity, ObservedArchetype: id, Gate: EnemyGate.BossFlag, Receiver: receiver)
+                : Reject(EnemyReason.Boss, EnemyGate.BossFlag, id);
+        return new(EnemyReason.None, identity, ObservedArchetype: id, Gate: EnemyGate.ReceiverValidated, Receiver: receiver);
+    }
+
+    private static bool ExactHealthClass(EnemyHealthContainer health)
+    {
+        IntPtr expected = Il2CppClassPointerStore<EnemyHealthContainer>.NativeClassPtr;
+        return expected != IntPtr.Zero && IL2CPP.il2cpp_object_get_class(health.Pointer) == expected;
     }
 
     private static EnemyReading Reject(EnemyReason reason, EnemyGate gate, int archetype)
