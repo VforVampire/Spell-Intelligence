@@ -15,6 +15,7 @@
     <Compile Include="../../src/SpellIntelligence.Probe/HudTelemetry.cs" Link="HudTelemetry.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/HudDiagnostics.cs" Link="HudDiagnostics.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/EnemySnapshotProvider.cs" Link="EnemySnapshotProvider.cs" />
+    <Compile Include="../../src/SpellIntelligence.Probe/EnemyDiscovery.cs" Link="EnemyDiscovery.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/EnemyDiagnostics.cs" Link="EnemyDiagnostics.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/DefenseSnapshotProvider.cs" Link="DefenseSnapshotProvider.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/DefenseSelection.cs" Link="DefenseSelection.cs" />

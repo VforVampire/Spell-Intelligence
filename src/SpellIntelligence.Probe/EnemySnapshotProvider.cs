@@ -13,7 +13,7 @@ internal readonly record struct EnemyIdentity(int Enemy, int Hitbox, int Health,
 internal readonly record struct EnemyVitals(float BaseMax, float EffectiveMax, float Current,
     float ConfiguredContact, float? CachedContact);
 internal readonly record struct EnemyReading(EnemyReason Reason, EnemyIdentity? Identity = null,
-    EnemyVitals? Vitals = null);
+    EnemyVitals? Vitals = null, int? ObservedArchetype = null, EnemyGate Gate = EnemyGate.NotRead);
 internal readonly record struct EnemySnapshot(long Timestamp, long RunLifecycle, long? EnemyLifecycle,
     EnemyStatus Status, EnemyReason Reason, EnemyIdentity? Identity, EnemyVitals? Vitals);
 internal readonly record struct EnemyObservation(EnemySnapshot Snapshot, int? RegistrySize, int Visited,
@@ -54,7 +54,8 @@ internal sealed class EnemySnapshotProvider
         return Snapshot = new(now, runLifecycle, null, status, reason, null, null);
     }
 
-    internal EnemyObservation Sample<T>(long now, ref T registry) where T : struct, IEnemyRegistry
+    internal EnemyObservation Sample<T>(long now, ref T registry, EnemyVisitCapture? capture = null)
+        where T : struct, IEnemyRegistry
     {
         if (Snapshot.Status == EnemyStatus.Faulted)
             return new(Snapshot, null, 0, 0, 0);
@@ -62,7 +63,7 @@ internal sealed class EnemySnapshotProvider
             return new(Clear(now, EnemyReason.NoRun), null, 0, 0, 0);
         try
         {
-            return ReadRegistry(now, ref registry);
+            return ReadRegistry(now, ref registry, capture);
         }
         catch (Exception)
         {
@@ -70,7 +71,8 @@ internal sealed class EnemySnapshotProvider
         }
     }
 
-    private EnemyObservation ReadRegistry<T>(long now, ref T registry) where T : struct, IEnemyRegistry
+    private EnemyObservation ReadRegistry<T>(long now, ref T registry, EnemyVisitCapture? capture)
+        where T : struct, IEnemyRegistry
     {
         int? rawCount = registry.Count;
         if (rawCount is not int count || count < 0)
@@ -110,7 +112,9 @@ internal sealed class EnemySnapshotProvider
                 return new(Clear(now, EnemyReason.RegistryChanged), count, visited, 0, reasons);
             visited++;
             // A single read can supply either the retained target or a fallback.
+            capture?.Attempt(current);
             EnemyReading reading = registry.Read(current, null);
+            capture?.Complete(reading);
             EnemyReason reason = reading.Reason;
             if (reason == EnemyReason.None)
             {

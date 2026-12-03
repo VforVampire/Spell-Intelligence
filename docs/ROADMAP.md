@@ -40,3 +40,7 @@ SI-AR-008 accepted [offline enemy discovery](reports/SI-TR-008.md) at 97/100. It
 [SI-T014](reports/SI-TR-014.md) stopped at the mandatory capture deadline gate and verified rollback. [SI-AR-014](tasks/SI-T014.md#si-ar-014-management-closure) closes the task as BLOCKED / DEFERRED TO PHASE 7. The startup delay's root cause remains UNKNOWN. Any future experiment requires separate authorization.
 
 [SI-T015](reports/SI-TR-015.md) accepted the positive-HP enemy selection in one controlled solo session. [SI-AR-016](reports/SI-TR-016.md#si-ar-016-management-acceptance) accepted the combined HUD and instrumented solo validation at 96/100. Phase 3 remains open. The owner revised Enemy Intelligence to a type-based maximum-HP catalog. Implementation requires separate authorization. Startup attribution stays deferred to Phase 7.
+
+[SI-T017](reports/SI-TR-017.md) reached the multi-archetype evidence gate. The current catalog design stays pending while a second type's concrete prefab and health receiver remain unverified. Accepted target acquisition and the combined HUD remain in place.
+
+[SI-T017-R01](reports/SI-TR-017-R01.md) was accepted at 94/100 for guarded diagnostic discovery. FleshCrab is eligible for scoped catalog implementation through the exact-class path. Combined acquisition missed its target and production runtime acceptance remains pending.
