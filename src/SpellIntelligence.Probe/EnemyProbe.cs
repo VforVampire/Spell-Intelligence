@@ -6,10 +6,13 @@ internal sealed class EnemyProbe
 {
     private readonly EnemySnapshotProvider provider = new();
     private readonly SampleCadence cadence = new((Stopwatch.Frequency + 1) / 2);
-    private readonly EnemyDiagnostics diagnostics;
+    private readonly EnemyDiagnostics? diagnostics;
     private long? previousSample;
 
-    internal EnemyProbe(string directory) => diagnostics = new(directory);
+    internal EnemyProbe(string? directory)
+        => diagnostics = directory is not null ? new(directory) : null;
+
+    internal EnemySnapshot Snapshot => provider.Snapshot;
 
     internal void Observe(long now, ClockSnapshot clock, RunIdentity? run, StartupProfiler? startup)
     {
@@ -23,8 +26,10 @@ internal sealed class EnemyProbe
 
         long? interval = previousSample is long last ? now - last : null;
         previousSample = now;
-        long allocated = GC.GetAllocatedBytesForCurrentThread();
-        long begin = Stopwatch.GetTimestamp();
+        bool profile = startup?.Needs(StartupAnchor.FirstSelectedEnemy) == true;
+        bool measure = diagnostics is not null || profile;
+        long allocated = measure ? GC.GetAllocatedBytesForCurrentThread() : 0;
+        long begin = measure ? Stopwatch.GetTimestamp() : 0;
         UnityEnemyRegistry registry = default;
         EnemyObservation observation;
         try
@@ -44,13 +49,15 @@ internal sealed class EnemyProbe
             observation = new(provider.Clear(now, EnemyReason.ReadFailed), null, 0, 0, 0);
         }
 
+        if (!measure)
+            return;
         long elapsed = Stopwatch.GetTimestamp() - begin;
         var row = new EnemyDiagnosticRow(observation, run, interval, elapsed, registry.ScalarTicks,
             GC.GetAllocatedBytesForCurrentThread() - allocated, cadence.Skipped);
-        diagnostics.Record(row, active);
-        if (startup?.Needs(StartupAnchor.FirstSelectedEnemy) == true)
+        diagnostics?.Record(row, active);
+        if (profile)
         {
-            startup.Record(StartupAnchor.FirstEnemy, begin, elapsed, row.ManagedBytes);
+            startup!.Record(StartupAnchor.FirstEnemy, begin, elapsed, row.ManagedBytes);
             if (active)
                 startup.Record(StartupAnchor.FirstActiveEnemy, begin, elapsed, row.ManagedBytes);
             if (observation.Snapshot.Identity.HasValue)
@@ -61,6 +68,6 @@ internal sealed class EnemyProbe
     internal void Export(long now)
     {
         provider.Clear(now, EnemyReason.Teardown);
-        diagnostics.Export(provider.Snapshot);
+        diagnostics?.Export(provider.Snapshot);
     }
 }

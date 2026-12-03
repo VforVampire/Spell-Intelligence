@@ -12,18 +12,20 @@ internal sealed class MissionClockHud
     private static readonly Color Foreground = new(0.95f, 0.97f, 1f, 1f);
     private GUIStyle? identityStyle, captionStyle, clockStyle;
     private GUIContent? identityLabel, captionLabel, clockLabel;
+    private GUIContent[]? detailLabels;
+    private readonly string?[] lastDetails = new string?[8];
     private string? lastText;
     private float fontScale;
 
-    public void Draw(string text, StartupProfiler? profiler = null)
+    public void Draw(string text, CombinedHudPresentation sections, StartupProfiler? profiler = null)
     {
         profiler?.Mark(PaintStep.DrawEntry);
         Rect safe = Screen.safeArea;
         profiler?.Mark(PaintStep.SafeArea);
-        if (safe.width < 180 || safe.height < 100)
+        if (!HudLayout.TryCreate(safe.x, Screen.height - safe.yMax, safe.width, safe.height, text.Length, out HudLayout layout))
             return;
 
-        float scale = Math.Clamp(Math.Min(safe.width / 1920f, safe.height / 1080f), 0.7f, 1.5f);
+        float scale = layout.Scale;
         if (identityStyle is null)
         {
             identityLabel = new GUIContent("Spell Intelligence");
@@ -54,9 +56,9 @@ internal sealed class MissionClockHud
         }
         profiler?.Mark(PaintStep.FontAndText);
 
-        float width = Math.Min(safe.width - 24 * scale, Math.Max(218f, 140f + text.Length * 15f) * scale);
-        float x = safe.x + 12 * scale;
-        float y = Screen.height - safe.yMax + 58 * scale;
+        float width = layout.MissionWidth;
+        float x = layout.X;
+        float y = layout.Y;
         var heading = new Rect(x + 12 * scale, y + 7 * scale, width - 24 * scale, 20 * scale);
         var caption = new Rect(x + 12 * scale, y + 28 * scale, width - 24 * scale, 18 * scale);
         var clock = new Rect(x + 12 * scale, y + 46 * scale, width - 24 * scale, 34 * scale);
@@ -74,11 +76,53 @@ internal sealed class MissionClockHud
             profiler?.Mark(PaintStep.CaptionLabel);
             GUI.Label(clock, clockLabel!, clockStyle!);
             profiler?.Mark(PaintStep.ClockLabel);
+            if (layout.ShowDetails)
+                DrawSections(layout, sections);
         }
         finally
         {
             GUI.color = previous;
             profiler?.Mark(PaintStep.ColorRestore);
         }
+    }
+
+    private void DrawSections(HudLayout layout, CombinedHudPresentation sections)
+    {
+        detailLabels ??= new GUIContent[]
+        {
+            new("Enemy (selected observed target)"), new(), new(),
+            new("Defense"), new(), new(), new(), new()
+        };
+        SetLabel(1, sections.EnemyHealth);
+        SetLabel(2, sections.EnemyContact);
+        SetLabel(4, sections.PlayerHealth);
+        SetLabel(5, sections.PlayerStats);
+        SetLabel(6, sections.ArmorReduction);
+        SetLabel(7, sections.CurrentEhp);
+
+        DrawRow(0, 84, layout, identityStyle!);
+        DrawRow(1, 104, layout, captionStyle!);
+        DrawRow(2, 122, layout, captionStyle!);
+        DrawRow(3, 146, layout, identityStyle!);
+        DrawRow(4, 166, layout, captionStyle!);
+        DrawRow(5, 184, layout, captionStyle!);
+        DrawRow(6, 202, layout, captionStyle!);
+        DrawRow(7, 220, layout, captionStyle!);
+    }
+
+    private void SetLabel(int index, string text)
+    {
+        if (ReferenceEquals(lastDetails[index], text))
+            return;
+        detailLabels![index].text = text;
+        lastDetails[index] = text;
+    }
+
+    private void DrawRow(int index, float offset, HudLayout layout, GUIStyle style)
+    {
+        float scale = layout.Scale;
+        var bounds = new Rect(layout.X + 12 * scale, layout.Y + offset * scale,
+            HudLayout.DetailWidth * scale, 18 * scale);
+        GUI.Label(bounds, detailLabels![index], style);
     }
 }

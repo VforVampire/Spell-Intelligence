@@ -10,6 +10,10 @@
   <ItemGroup>
     <Compile Include="../../src/SpellIntelligence.Probe/MissionClockProvider.cs" Link="MissionClockProvider.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/MissionClockPresentation.cs" Link="MissionClockPresentation.cs" />
+    <Compile Include="../../src/SpellIntelligence.Probe/CombinedHudPresentation.cs" Link="CombinedHudPresentation.cs" />
+    <Compile Include="../../src/SpellIntelligence.Probe/HudLayout.cs" Link="HudLayout.cs" />
+    <Compile Include="../../src/SpellIntelligence.Probe/HudTelemetry.cs" Link="HudTelemetry.cs" />
+    <Compile Include="../../src/SpellIntelligence.Probe/HudDiagnostics.cs" Link="HudDiagnostics.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/EnemySnapshotProvider.cs" Link="EnemySnapshotProvider.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/EnemyDiagnostics.cs" Link="EnemyDiagnostics.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/DefenseSnapshotProvider.cs" Link="DefenseSnapshotProvider.cs" />

@@ -13,6 +13,7 @@ namespace SpellIntelligence;
 public sealed class ClockProbeComponent : MonoBehaviour
 {
     private readonly MissionClockPresentation presentation = new();
+    private readonly CombinedHudPresentation sections = new();
     private readonly MissionClockHud hud = new();
     private readonly MissionClockProvider provider = new();
     private readonly SampleCadence cadence = new((Stopwatch.Frequency + 3) / 4);
@@ -28,33 +29,27 @@ public sealed class ClockProbeComponent : MonoBehaviour
     public ClockProbeComponent(IntPtr pointer) : base(pointer) { }
 
     internal void Configure(ManualLogSource logger, HudDiagnostics? recorder, bool hidden, string? enemyDirectory,
-        string? defenseDirectory, bool defenseStats)
+        string? defenseDirectory)
     {
         log = logger;
         diagnostics = recorder;
         hideHud = hidden;
         unityThread = Environment.CurrentManagedThreadId;
-        if (enemyDirectory is not null)
+        try
         {
-            try
-            {
-                enemyProbe = new EnemyProbe(enemyDirectory);
-            }
-            catch (Exception error)
-            {
-                logger.LogError($"Enemy probe initialization failed ({error.GetType().Name}).");
-            }
+            enemyProbe = new EnemyProbe(enemyDirectory);
         }
-        if (defenseDirectory is not null)
+        catch (Exception error)
         {
-            try
-            {
-                defenseProbe = new DefenseProbe(defenseDirectory, defenseStats);
-            }
-            catch (Exception error)
-            {
-                logger.LogError($"Defense probe initialization failed ({error.GetType().Name}).");
-            }
+            logger.LogError($"Enemy probe initialization failed ({error.GetType().Name}).");
+        }
+        try
+        {
+            defenseProbe = new DefenseProbe(defenseDirectory);
+        }
+        catch (Exception error)
+        {
+            logger.LogError($"Defense probe initialization failed ({error.GetType().Name}).");
         }
     }
 
@@ -93,6 +88,7 @@ public sealed class ClockProbeComponent : MonoBehaviour
 
         bool takeDefense = defenseProbe?.Take(now) == true;
         ClockSnapshot snapshot;
+        HudDiagnostics.ClockWork clockWork = default;
         RunManager? receiver = null;
         bool profileClock = Startup is not null && Startup.Needs(StartupAnchor.FirstAvailableClock);
         if (diagnostics is null && !profileClock)
@@ -110,8 +106,8 @@ public sealed class ClockProbeComponent : MonoBehaviour
             presentation.Apply(snapshot);
             long presentationEnd = Stopwatch.GetTimestamp();
             long presentationBytes = GC.GetAllocatedBytesForCurrentThread() - afterSample;
-            diagnostics?.RecordClock(new(snapshot, end - begin, afterSample - bytesBefore,
-                presentationEnd - end, presentationBytes));
+            clockWork = new(snapshot, end - begin, afterSample - bytesBefore,
+                presentationEnd - end, presentationBytes);
             if (profileClock)
             {
                 Startup!.Record(StartupAnchor.FirstClock, begin, end - begin, afterSample - bytesBefore);
@@ -128,8 +124,24 @@ public sealed class ClockProbeComponent : MonoBehaviour
             stopped = true;
             log.LogError($"Clock probe stopped ({snapshot.Reason}).");
         }
-        enemyProbe?.Observe(now, snapshot, provider.ActiveRun, Startup);
-        defenseProbe?.Observe(now, takeDefense, snapshot, provider.ActiveRun, receiver, Startup);
+        RunIdentity? run = provider.ActiveRun;
+        enemyProbe?.Observe(now, snapshot, run, Startup);
+        defenseProbe?.Observe(now, takeDefense, snapshot, run, receiver, Startup);
+        if (diagnostics is null)
+        {
+            sections.Apply(snapshot, run, enemyProbe?.Snapshot ?? default, defenseProbe?.Snapshot ?? default);
+        }
+        else
+        {
+            long allocated = GC.GetAllocatedBytesForCurrentThread();
+            long begin = Stopwatch.GetTimestamp();
+            sections.Apply(snapshot, run, enemyProbe?.Snapshot ?? default, defenseProbe?.Snapshot ?? default);
+            diagnostics.RecordClock(clockWork with
+            {
+                SectionDuration = Stopwatch.GetTimestamp() - begin,
+                SectionBytes = GC.GetAllocatedBytesForCurrentThread() - allocated
+            });
+        }
     }
 
     private ClockSnapshot SampleWithReceiver(long now, out RunManager? receiver)
@@ -191,13 +203,13 @@ public sealed class ClockProbeComponent : MonoBehaviour
             {
                 if (diagnostics is null)
                 {
-                    hud.Draw(text);
+                    hud.Draw(text, sections);
                     return;
                 }
 
                 long beforePaint = GC.GetAllocatedBytesForCurrentThread();
                 long paintBegin = Stopwatch.GetTimestamp();
-                hud.Draw(text);
+                hud.Draw(text, sections);
                 diagnostics.RecordPaint(new(paintBegin, Stopwatch.GetTimestamp() - paintBegin,
                     GC.GetAllocatedBytesForCurrentThread() - beforePaint));
                 return;
@@ -209,7 +221,7 @@ public sealed class ClockProbeComponent : MonoBehaviour
             bool returned = false;
             try
             {
-                hud.Draw(text, detail ? profiler : null);
+                hud.Draw(text, sections, detail ? profiler : null);
                 returned = true;
             }
             finally
@@ -225,7 +237,7 @@ public sealed class ClockProbeComponent : MonoBehaviour
         catch (Exception error)
         {
             renderFault = true;
-            log.LogError($"Mission time HUD hidden after a rendering error ({error.GetType().Name}).");
+            log.LogError($"Spell Intelligence HUD hidden after a rendering error ({error.GetType().Name}).");
         }
     }
 
@@ -234,6 +246,7 @@ public sealed class ClockProbeComponent : MonoBehaviour
         stopped = true;
         provider.Clear(Stopwatch.GetTimestamp());
         presentation.Apply(provider.Snapshot);
+        sections.Apply(provider.Snapshot, null, default, default);
         if (Startup is not null && Environment.CurrentManagedThreadId == unityThread)
         {
             try

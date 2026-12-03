@@ -75,6 +75,7 @@ Console.WriteLine("PASS: provider, cadence, diagnostic overwrite, HUD formatting
 EnemyProbeTests.Run();
 DefenseProbeTests.Run();
 StartupProfilerTests.Run();
+CombinedHudTests.Run();
 
 static void Check(bool ok, string name)
 {

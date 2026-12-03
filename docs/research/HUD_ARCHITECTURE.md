@@ -1,6 +1,14 @@
-# Mission Time HUD architecture
+# HUD architecture
 
-## Rendering selection
+## SI-T016 combined presentation
+
+One host-owned component samples the accepted clock, enemy and defense providers and passes primitive snapshots to presentation. The clock's available run lifecycle gates both sections. Independent unavailable values or provider faults clear only affected rows. Formatting runs after acquisition and retains a fixed set of display strings. Native receiver reads remain in the existing adapters. HUD, enemy and defense diagnostic writers are opt-in. Functional sampling and defense statistics are independent of the marker files.
+
+The Repaint path keeps the original mission clock and adds fixed-position Enemy and Defense labels. The new labels share the existing styles and GUI color restoration. Their content is allocated on first use and reused. Reference detail width is 320 safe-area-scaled pixels. Tight safe areas use the mission clock alone. The design preview illustrates layout with sample values. [Preview](SI-T016-HUD-PREVIEW.png) · [SI-TR-016](../reports/SI-TR-016.md)
+
+With HUD diagnostics enabled, the clock export records section formatting elapsed time and managed bytes in `sections_ms` and `sections_allocated_bytes`. The existing paint ring measures the combined draw. Runtime validation compares steady-state paint and enemy acquisition to 0.25 ms p95, with first-use and later outliers reported separately.
+
+## Historical SI-T006 rendering selection
 
 SI-T006-R01 uses Unity IMGUI in the existing BepInEx-owned Unity component. The preserved generated UnityEngine.IMGUIModule 0.0.0.0 matches SHA-256 `f53720eb376e176b703696d19ef187010f888cbd9d302b35fb8a2f35555e59c0`. The `GUI.Label(Rect, GUIContent, GUIStyle)` binding reaches the game's original label code and its native style draw binding. Repaint filtering, safe-area geometry, and content and style initialization use the same bindings as the reviewed renderer. [Method-level verification](../reports/SI-TR-006.md#10-si-t006-r01-correction-and-independent-review-handoff)
 

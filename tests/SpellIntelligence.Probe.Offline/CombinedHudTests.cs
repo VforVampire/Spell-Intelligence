@@ -1,0 +1,114 @@
+using System.Globalization;
+using SpellIntelligence;
+
+internal static class CombinedHudTests
+{
+    internal static void Run()
+    {
+        var display = new CombinedHudPresentation();
+        var clock = new ClockSnapshot(1, ClockStatus.Available, 7, 25, null);
+        var run = new RunIdentity(2, 4);
+        var enemy = new EnemySnapshot(1, 7, 1, EnemyStatus.Available, EnemyReason.None,
+            new(1, 2, 3, 4, 0), new(400, 462, 23.5f, 135, 405));
+        var defense = new DefenseSnapshot(0, 7, 1, new(5, 6, 7, 0, 8, 8, 8), DefenseReason.None,
+            877, 1350, false, DefenseDepletion.Active, DefenseStatGate.Complete,
+            new(DefenseStatStatus.Valid, 112), new(DefenseStatStatus.Valid, 20),
+            new(0.64f, 0.36f, 1370.3125f, 2109.375f));
+
+        var originalCulture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("tr-TR");
+            display.Apply(clock, run, enemy, defense);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = originalCulture;
+        }
+        Check(display.EnemyHealth == "Crabling | HP 23.5 / 462" &&
+            display.EnemyContact == "Source contact: 405 damage", "enemy values and source unit");
+        Check(display.PlayerHealth == "Player HP: 877 / 1350" && display.PlayerStats == "Armor: 112 | Dodge: 20%" &&
+            display.ArmorReduction == "Armor-only reduction: 36%" &&
+            display.CurrentEhp == "Armor-only current EHP: 1370.3 HP", "independent health and labeled armor-only values");
+        string enemyText = display.EnemyHealth, statText = display.PlayerStats, reductionText = display.ArmorReduction;
+        display.Apply(clock with { Timestamp = 2 }, run, enemy with { Timestamp = 2 }, defense with { Tick = 2, Current = 900 });
+        Check(ReferenceEquals(enemyText, display.EnemyHealth) && ReferenceEquals(statText, display.PlayerStats) &&
+            ReferenceEquals(reductionText, display.ArmorReduction) && display.PlayerHealth == "Player HP: 900 / 1350",
+            "timestamps and unrelated fields do not reformat cached text");
+
+        display.Apply(clock, run, enemy, defense);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int index = 0; index < 4096; index++)
+            display.Apply(clock, run, enemy, defense);
+        Check(GC.GetAllocatedBytesForCurrentThread() == before, "stable presentation has no managed allocations");
+
+        var replacement = enemy with
+        {
+            EnemyLifecycle = 2,
+            Identity = new EnemyIdentity(11, 12, 13, 14, 0),
+            Status = EnemyStatus.Partial,
+            Vitals = enemy.Vitals!.Value with { Current = 19f, CachedContact = null }
+        };
+        display.Apply(clock, run, replacement, defense with { Dodge = new(DefenseStatStatus.Invalid, 200) });
+        Check(display.EnemyHealth == "Crabling | HP 19 / 462" && display.EnemyContact == "Source contact: --",
+            "replacement does not retain the old source payload");
+        Check(display.PlayerStats == "Armor: 112 | Dodge: --" && display.ArmorReduction == "Armor-only reduction: 36%",
+            "invalid Dodge does not hide valid Armor");
+        display.Apply(clock, run, enemy, defense with { Armor = new(DefenseStatStatus.Missing) });
+        Check(display.PlayerStats == "Armor: -- | Dodge: 20%" && display.ArmorReduction == "Armor-only reduction: --"
+            && display.CurrentEhp == "Armor-only current EHP: --", "missing Armor suppresses its derived values");
+        display.Apply(clock, run, enemy, defense with { Depletion = DefenseDepletion.Pending });
+        Check(display.ArmorReduction == "Armor-only reduction: 36%" && display.CurrentEhp == "Armor-only current EHP: --",
+            "depletion suppresses current EHP independently");
+
+        foreach (float invalid in new[] { 0f, -1f, float.NaN, float.PositiveInfinity, 463f })
+        {
+            display.Apply(clock, run, enemy with { Vitals = enemy.Vitals.Value with { Current = invalid } }, defense);
+            Check(display.EnemyHealth == "Target unavailable" && display.EnemyContact == "Source contact: --" &&
+                display.PlayerHealth == "Player HP: 877 / 1350", "invalid enemy HP isolates enemy section");
+        }
+        display.Apply(clock, run, enemy with { Status = EnemyStatus.Faulted }, defense);
+        Check(display.EnemyHealth == "Target unavailable" && display.PlayerStats == "Armor: 112 | Dodge: 20%",
+            "enemy fault leaves defense available");
+        display.Apply(clock, run, enemy, defense with { StatGate = DefenseStatGate.Faulted });
+        Check(display.EnemyHealth == "Crabling | HP 23.5 / 462" && display.PlayerHealth == "Player HP: 877 / 1350" &&
+            display.PlayerStats == "Armor: -- | Dodge: --" && display.CurrentEhp == "Armor-only current EHP: --",
+            "optional stat fault keeps the current direct health reading");
+        display.Apply(clock, run, enemy, defense with { Reason = DefenseReason.ReadFailed });
+        Check(display.EnemyHealth == "Crabling | HP 23.5 / 462" && display.PlayerHealth == "Player HP: --",
+            "defense fault leaves enemy available");
+        display.Apply(clock with { Lifecycle = 8 }, new RunIdentity(3, 4), enemy, defense);
+        Check(display.EnemyHealth == "Target unavailable" && display.PlayerHealth == "Player HP: --",
+            "scene lifecycle does not combine previous snapshots");
+        display.Apply(clock, run, enemy, defense);
+        display.Apply(clock with { Status = ClockStatus.Unavailable }, null, enemy, defense);
+        Check(display.EnemyHealth == "Target unavailable" && display.PlayerHealth == "Player HP: --" &&
+            display.PlayerStats == "Armor: -- | Dodge: --", "run exit clears previously visible rows");
+
+        Check(HudTelemetry.Read(_ => false) == default, "no marker means no export or hiding");
+        Check(HudTelemetry.Read(name => name == "si-t006-hud-hidden") == default, "hidden requires HUD diagnostics");
+        Check(HudTelemetry.Read(name => name == "si-t011-defense-stats") == default, "legacy stat marker is no longer a functional gate");
+        Check(HudTelemetry.Read(name => name is "si-t009-enemy-diagnostics" or "si-t011-defense-diagnostics") ==
+            new HudTelemetry(false, false, true, true, false), "providers' export markers remain independent");
+        Check(HudTelemetry.Read(_ => true) == new HudTelemetry(true, true, true, true, true), "enabled export modes");
+
+        foreach (var (width, height, scale) in new[] { (1280, 720, 0.7f), (1920, 1080, 1f), (3840, 2160, 1.5f) })
+        {
+            Check(HudLayout.TryCreate(20, 30, width, height, 5, out var layout) &&
+                layout.Scale == scale && layout.ShowDetails &&
+                layout.X == 20 + 12 * scale && layout.Y == 30 + 58 * scale &&
+                layout.Y + HudLayout.DetailBottom * scale <= 30 + height &&
+                layout.X + (HudLayout.DetailWidth + 12) * scale <= 20 + width, "safe-area fit and scale");
+        }
+        Check(HudLayout.TryCreate(0, 0, 230, 140, 5, out var compact) && !compact.ShowDetails,
+            "limited safe area preserves the mission clock");
+        Check(!HudLayout.TryCreate(0, 0, 140, 90, 5, out _), "very small safe area suppresses drawing");
+        Console.WriteLine("PASS: combined HUD field validity, lifecycle, caching, export markers and safe-area layout.");
+    }
+
+    private static void Check(bool ok, string name)
+    {
+        if (!ok)
+            throw new InvalidOperationException(name);
+    }
+}

@@ -38,3 +38,5 @@ SI-AR-008 accepted [offline enemy discovery](reports/SI-TR-008.md) at 97/100. It
 [SI-T013](reports/SI-TR-013.md) was accepted at 96/100 for offline feasibility. A narrow WPR capture could correlate CLR activity and thread scheduling around the first label. Collection requires explicit system-wide tracing authorization.
 
 [SI-T014](reports/SI-TR-014.md) stopped at the mandatory capture deadline gate and verified rollback. [SI-AR-014](tasks/SI-T014.md#si-ar-014-management-closure) closes the task as BLOCKED / DEFERRED TO PHASE 7. The startup delay's root cause remains UNKNOWN. Any future experiment requires separate authorization.
+
+[SI-T015](reports/SI-TR-015.md) accepted the positive-HP enemy selection in one controlled solo session. [SI-AR-016](reports/SI-TR-016.md#si-ar-016-management-acceptance) accepted the combined HUD and instrumented solo validation at 96/100. Phase 3 remains open. The owner revised Enemy Intelligence to a type-based maximum-HP catalog. Implementation requires separate authorization. Startup attribution stays deferred to Phase 7.

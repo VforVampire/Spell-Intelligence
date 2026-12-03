@@ -12,7 +12,7 @@ using UnityCore::UnityEngine;
 
 namespace SpellIntelligence;
 
-[BepInPlugin("spellintelligence.clock.probe", "Spell Intelligence", "0.5.0")]
+[BepInPlugin("spellintelligence.clock.probe", "Spell Intelligence", "0.6.0")]
 public sealed class ProbePlugin : BasePlugin
 {
     public override void Load()
@@ -22,14 +22,9 @@ public sealed class ProbePlugin : BasePlugin
             ValidateBuild();
             string work = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "SpellIntelligence", "Bootstrap", "SI-T005");
-            bool diagnostics = File.Exists(Path.Combine(work, "si-t006-hud-diagnostics"));
-            bool hideHud = diagnostics && File.Exists(Path.Combine(work, "si-t006-hud-hidden"));
-            string? enemyDirectory = File.Exists(Path.Combine(work, "si-t009-enemy-diagnostics")) ? work : null;
-            string? defenseDirectory = File.Exists(Path.Combine(work, "si-t011-defense-diagnostics")) ? work : null;
-            bool defenseStats = defenseDirectory is not null &&
-                File.Exists(Path.Combine(work, "si-t011-defense-stats"));
+            HudTelemetry telemetry = HudTelemetry.Read(marker => File.Exists(Path.Combine(work, marker)));
             StartupProfiler? startup = null;
-            if (File.Exists(Path.Combine(work, "si-t012-startup-diagnostics")))
+            if (telemetry.Startup)
             {
                 try
                 {
@@ -45,8 +40,8 @@ public sealed class ProbePlugin : BasePlugin
             startup?.End(StartupAnchor.AddComponent, add);
             component.Startup = startup;
             long? configure = startup?.Begin(StartupAnchor.Configure);
-            component.Configure(Log, diagnostics ? new HudDiagnostics(work) : null, hideHud,
-                enemyDirectory, defenseDirectory, defenseStats);
+            component.Configure(Log, telemetry.Hud ? new HudDiagnostics(work) : null, telemetry.Hidden,
+                telemetry.Enemy ? work : null, telemetry.Defense ? work : null);
             startup?.End(StartupAnchor.Configure, configure);
         }
         catch (Exception error)

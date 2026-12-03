@@ -23,12 +23,12 @@ internal sealed class HudDiagnostics
         {
             using StreamWriter writer = Open("clock");
             writer.WriteLine(FormattableString.Invariant($"# start_utc={startUtc:O},total={clock.Total},skipped_intervals={skipped},overwritten={clock.Overwritten}"));
-            writer.WriteLine("elapsed_ms,status,lifecycle,seconds,reason,sampling_ms,allocated_bytes,presentation_ms,presentation_allocated_bytes");
+            writer.WriteLine("elapsed_ms,status,lifecycle,seconds,reason,sampling_ms,allocated_bytes,presentation_ms,presentation_allocated_bytes,sections_ms,sections_allocated_bytes");
             for (int i = 0; i < clock.Count; i++)
             {
                 ClockWork row = clock.GetRetained(i);
                 ClockSnapshot sample = row.Snapshot;
-                writer.WriteLine(FormattableString.Invariant($"{Ms(sample.Timestamp - origin):F3},{sample.Status},{sample.Lifecycle},{sample.Seconds?.ToString("R", CultureInfo.InvariantCulture)},{sample.Reason},{Ms(row.Duration):F6},{row.Bytes},{Ms(row.PresentationDuration):F6},{row.PresentationBytes}"));
+                writer.WriteLine(FormattableString.Invariant($"{Ms(sample.Timestamp - origin):F3},{sample.Status},{sample.Lifecycle},{sample.Seconds?.ToString("R", CultureInfo.InvariantCulture)},{sample.Reason},{Ms(row.Duration):F6},{row.Bytes},{Ms(row.PresentationDuration):F6},{row.PresentationBytes},{Ms(row.SectionDuration):F6},{row.SectionBytes}"));
             }
         }
 
@@ -53,6 +53,7 @@ internal sealed class HudDiagnostics
 
     private static double Ms(long ticks) => ticks * 1000d / Stopwatch.Frequency;
 
-    internal readonly record struct ClockWork(ClockSnapshot Snapshot, long Duration, long Bytes, long PresentationDuration, long PresentationBytes);
+    internal readonly record struct ClockWork(ClockSnapshot Snapshot, long Duration, long Bytes,
+        long PresentationDuration, long PresentationBytes, long SectionDuration = 0, long SectionBytes = 0);
     internal readonly record struct PaintWork(long Timestamp, long Duration, long Bytes);
 }
