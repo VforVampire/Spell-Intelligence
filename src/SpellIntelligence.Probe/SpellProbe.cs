@@ -12,7 +12,7 @@ internal sealed class SpellProbe
 
     internal SpellProbe(string directory, bool readStored)
     {
-        diagnostics = new(directory);
+        diagnostics = new(directory, readStored);
         if (readStored)
             stored = new();
     }
@@ -27,8 +27,11 @@ internal sealed class SpellProbe
         if (!take)
         {
             if (boundary)
+            {
+                stored?.Clear();
                 diagnostics.Record(new(roster.Snapshot, false, false, null, cadence.Skipped),
                     roster.Rows, ReadOnlySpan<StoredSpellStat>.Empty);
+            }
             return;
         }
 
@@ -58,13 +61,16 @@ internal sealed class SpellProbe
         long split = Stopwatch.GetTimestamp(), splitBytes = GC.GetAllocatedBytesForCurrentThread();
         bool stageB = stored is not null && roster.Snapshot.Status == SpellReadStatus.Available;
         if (stageB)
-            stored!.Sample(roster.Rows, ref reader);
+            stored!.Sample(roster.Snapshot, roster.Rows, ref reader);
+        else
+            stored?.Clear();
         long end = Stopwatch.GetTimestamp(), endBytes = GC.GetAllocatedBytesForCurrentThread();
         diagnostics.Record(new(roster.Snapshot, true, shared, previous is long prior ? now - prior : null,
             cadence.Skipped, split - begin, splitBytes - bytes, stageB ? end - split : 0,
             stageB ? endBytes - splitBytes : 0, end - begin, endBytes - bytes,
             stored is null ? SpellStatBatch.Disabled : stageB ? stored.Status : SpellStatBatch.PrerequisiteUnavailable,
-            stageB ? stored!.Type : null, sharedRead.Ticks, sharedRead.Bytes),
+            stageB ? stored!.Type : null, sharedRead.Ticks, sharedRead.Bytes, stageB ? stored!.Visited : 0,
+            stageB ? stored!.MissingIdentifierMask : null),
             roster.Rows, stageB ? stored!.Rows : ReadOnlySpan<StoredSpellStat>.Empty);
         previous = now;
     }

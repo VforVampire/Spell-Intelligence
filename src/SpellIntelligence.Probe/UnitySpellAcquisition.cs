@@ -1,6 +1,7 @@
 extern alias UnityCore;
 
 using Unity.Netcode;
+using Il2CppInterop.Runtime;
 using UnityCore::UnityEngine.SceneManagement;
 
 namespace SpellIntelligence;
@@ -71,17 +72,23 @@ internal struct UnitySpellAcquisition : ISpellRosterReader, ISpellStatReader
         return statList is not null;
     }
 
-    public readonly SpellStatDatum StatAt(int index, int type)
+    public readonly SpellStatDatum StatAt(int index)
     {
         Stat? stat = statList![index];
         if (stat is null)
-            return new(-1);
+            return default;
+        IntPtr expected = Il2CppClassPointerStore<Stat>.NativeClassPtr;
+        if (expected == IntPtr.Zero || IL2CPP.il2cpp_object_get_class(stat.Pointer) != expected)
+            return new(null, UnsupportedReceiver: true);
         int id = (int)stat.StatType;
-        return SpellStoredStats.Applies(type, id) ? new(id, stat.BaseValue, (int)stat.StatCalculationType) : new(id);
+        return SpellStoredStats.IsKnownIdentifier(id) ? new(id, stat.BaseValue, (int)stat.StatCalculationType) : new(id);
     }
 
-    public readonly bool StatsStillCurrent(int type)
+    public readonly bool StatsStillCurrent(SpellRosterSnapshot snapshot, int slot, int type)
     {
+        if (snapshot.Owner is not SpellOwnerKey key || !IsCurrent(key) || Count != snapshot.Count ||
+            (uint)slot >= (uint)snapshot.Count || TypeAt(slot) != type || Count != snapshot.Count)
+            return false;
         var current = stats!.attributeForSpells;
         return current is not null && current.Pointer == dictionary!.Pointer &&
             current.TryGetValue((SpellType)type, out var value) && value is not null && value.Pointer == attributes!.Pointer &&

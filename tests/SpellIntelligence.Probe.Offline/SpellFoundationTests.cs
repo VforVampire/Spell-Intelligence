@@ -9,8 +9,8 @@ internal static class SpellFoundationTests
     {
         RosterTransitions();
         RosterRejections();
-        OptionalStats();
-        MineStoredStats();
+        GeneralizedStats();
+        PrimitiveCalculation();
         BoundedDiagnostics();
         Console.WriteLine("PASS: spell roster identity, availability, transitions, optional stored stats and bounded evidence.");
     }
@@ -81,77 +81,147 @@ internal static class SpellFoundationTests
         Check(provider.Snapshot.Status == SpellReadStatus.Faulted && exactBound.Reads == 8, "no reads after roster latch");
     }
 
-    private static void OptionalStats()
+    private static void GeneralizedStats()
     {
         var provider = new SpellRosterProvider();
-        var roster = new Roster([new(14, 1, 0), new(2, 1, 0)]);
+        var roster = new Roster([new(26, 1, 0), new(5, 1, 0), new(0, 2, 0)]);
         provider.Sample(1, 1, Run, Owner, ref roster);
         var optional = new SpellStoredStats();
-        var source = new Stats([new(0, 0, 0), new(3, 7, 1), new(3, 8, 1),
-            new(12, float.NaN, 1), new(13, 150, 77), new(20, 2, 1), new(999, 2, 0)]);
-        optional.Sample(provider.Rows, ref source);
-        var observations = optional.Rows.ToArray();
-        Check(optional.Type == 14 && source.Reads == 7 && observations.Contains(new(0, StoredStatStatus.Available, 0, 0)) &&
-            observations.Contains(new(3, StoredStatStatus.Duplicate)) && observations.Contains(new(2, StoredStatStatus.Missing)) &&
-            observations.Contains(new(20, StoredStatStatus.Unsupported)) && observations.Contains(new(12, StoredStatStatus.Invalid)) &&
-            observations.Contains(new(13, StoredStatStatus.Invalid)), "stored zero, duplicates, missing, unsupported and invalid mode");
-        optional.Sample(provider.Rows, ref source);
-        Check(optional.Type == 2 && source.Lookups == 2 && optional.Rows.ToArray().Contains(new(20, StoredStatStatus.Available, 2, 1)),
-            "alternating one representative per acquisition");
-        var oversized = new Stats(new SpellStatDatum[33]);
-        optional.Sample(provider.Rows, ref oversized);
-        Check(optional.Status == SpellStatBatch.Oversized && oversized.Reads == 0 && optional.Rows.IsEmpty, "stat scan capped");
-        var changed = new Stats([new(0, 1, 0)]) { Changed = true };
-        optional.Sample(provider.Rows, ref changed);
-        Check(optional.Status == SpellStatBatch.Changed && optional.Rows.IsEmpty, "optional stale data discarded");
-        var fault = new Stats([new(0, 1, 0)]) { ThrowIndex = true };
-        optional.Sample(provider.Rows, ref fault);
-        Check(optional.Status == SpellStatBatch.Faulted && provider.Snapshot.Status == SpellReadStatus.Available &&
-            provider.Rows.Length == 2 && optional.Rows.IsEmpty, "optional fault preserves accepted roster");
-        optional.Sample(provider.Rows, ref source);
-        Check(source.Lookups == 2, "optional fault is latched in isolation");
-    }
-
-    private static void MineStoredStats()
-    {
-        var stored = new SpellStoredStats();
-        var reader = new Stats([new(0, 30, 0), new(2, 0.75f, 0), new(6, 1.25f, 2),
-            new(12, 10, 1), new(13, 150, 1), new(4, 7, 0), new(20, 3, 1)]);
-        OwnedSpell[] roster = [new(11, 6, 6), new(14, 1, 0), new(2, 2, 0)];
-        foreach (int expected in new[] { 14, 2, 11, 14 })
+        var source = new Stats([new(14, 10, 1), new(6, 1.25f, 2), new(40, 0, 1), new(0, 2, 0), new(0, 5, 0),
+            new(12, float.NaN, 1), new(13, 150, 99), new(21), new(99), new(99)]);
+        foreach (int expected in new[] { 0, 5, 26, 0 })
         {
-            stored.Sample(roster, ref reader);
-            Check(stored.Type == expected && stored.Status == SpellStatBatch.Available, "three-family rotation");
+            optional.Sample(provider.Snapshot, provider.Rows, ref source);
+            Check(optional.Type == expected && optional.Status == SpellStatBatch.Available &&
+                source.LastType == expected && source.LastSlot == (expected == 0 ? 2 : expected == 5 ? 1 : 0),
+                "rotation follows numeric IDs independent of roster order");
         }
-        stored.Sample([roster[0]], ref reader);
-        var rows = stored.Rows.ToArray();
-        Check(stored.Type == 11 && reader.Lookups == 5 &&
-            rows.Contains(new(0, StoredStatStatus.Available, 30, 0)) &&
-            rows.Contains(new(2, StoredStatStatus.Available, 0.75f, 0)) &&
+
+        var rows = optional.Rows.ToArray();
+        Check(rows.Contains(new(14, StoredStatStatus.Available, 10, 1)) &&
             rows.Contains(new(6, StoredStatStatus.Available, 1.25f, 2)) &&
-            rows.Contains(new(12, StoredStatStatus.Available, 10, 1)) &&
-            rows.Contains(new(13, StoredStatStatus.Available, 150, 1)) &&
-            rows.Contains(new(4, StoredStatStatus.Unsupported)) && rows.Contains(new(20, StoredStatStatus.Unsupported)),
-            "Mine uses the applicable fields and preserves the actual stored base and mode");
-        stored.Sample([new(19, 1, 0), new(43, 1, 0)], ref reader);
-        Check(stored.Type is null && stored.Status == SpellStatBatch.NoRepresentative && stored.Rows.IsEmpty &&
-            reader.Lookups == 5, "retired representative clears and unsupported spell performs no lookup");
-        var maximum = new Stats(new SpellStatDatum[32]);
-        stored.Sample([roster[0]], ref maximum);
-        Check(stored.Status == SpellStatBatch.Available && maximum.Reads == 32, "Mine keeps the established stat-list cap");
+            rows.Contains(new(40, StoredStatStatus.Available, 0, 1)) &&
+            rows.Count(x => x == new StoredSpellStat(0, StoredStatStatus.Duplicate, DuplicateIdentifier: true)) == 2 &&
+            rows.Contains(new(12, StoredStatStatus.Invalid)) && rows.Contains(new(13, StoredStatStatus.Invalid)) &&
+            rows.Contains(new(21, StoredStatStatus.UnsupportedIdentifier)) &&
+            rows.Count(x => x == new StoredSpellStat(99, StoredStatStatus.UnknownIdentifier, DuplicateIdentifier: true)) == 2 &&
+            optional.MissingIdentifierMask is ulong mask && (mask & (1UL << 2)) != 0 &&
+            (mask & ((1UL << 0) | (1UL << 12) | (1UL << 21))) == 0,
+            "raw stored fields ignore mechanic inference; distinguish known absence, malformed values and duplicates");
+
+        var changedRoster = new Roster([new(26, 2, 0), new(0, 2, 0), new(5, 1, 0)]);
+        provider.Sample(2, 1, Run, Owner, ref changedRoster);
+        optional.Sample(provider.Snapshot, provider.Rows, ref source);
+        Check(optional.Type == 5 && source.LastSlot == 2, "reordering does not restart selection and rechecks the new native slot");
+
+        var unreadable = new Stats([default, new(null, UnsupportedReceiver: true), new(2, 1, 0)]);
+        optional.Sample(provider.Snapshot, provider.Rows, ref unreadable);
+        Check(optional.Type == 26 && optional.MissingIdentifierMask is null &&
+            optional.Rows[0].Status == StoredStatStatus.MissingEntry &&
+            optional.Rows[1].Status == StoredStatStatus.UnsupportedReceiver,
+            "absence is inconclusive when an entry cannot be read");
+        var emptyList = new Stats([]);
+        optional.Sample(provider.Snapshot, provider.Rows, ref emptyList);
+        Check(optional.Status == SpellStatBatch.Available && optional.Visited == 0 && optional.Rows.IsEmpty &&
+            optional.MissingIdentifierMask == SpellStoredStats.KnownIdentifierMask, "verified empty stat list");
+
+        provider.Boundary(3, 2, null);
+        optional.Sample(provider.Snapshot, provider.Rows, ref source);
+        Check(optional.Type is null && optional.Rows.IsEmpty && optional.MissingIdentifierMask is null &&
+            optional.Status == SpellStatBatch.PrerequisiteUnavailable, "run exit invalidates retained observation");
+        var maximum = new Stats(Enumerable.Range(0, 32).Select(i => new SpellStatDatum(i, 1, 0)).ToArray());
+        provider.Sample(4, 3, Run, Owner, ref changedRoster);
+        optional.Sample(provider.Snapshot, provider.Rows, ref maximum);
+        Check(optional.Type == 0 && optional.Visited == 32 && maximum.Reads == 32 && optional.Rows.Length == 32,
+            "new run resets rotation and observes exactly 32 slots");
+        var oversized = new Stats(new SpellStatDatum[33]);
+        optional.Sample(provider.Snapshot, provider.Rows, ref oversized);
+        Check(optional.Status == SpellStatBatch.Oversized && oversized.Reads == 0 && optional.Rows.IsEmpty, "list cap");
+        var changed = new Stats([new(0, 1, 0)]) { Changed = true };
+        optional.Sample(provider.Snapshot, provider.Rows, ref changed);
+        Check(optional.Status == SpellStatBatch.Changed && optional.Rows.IsEmpty && optional.Visited == 1, "guard rejects stale batch");
+        changed = new Stats([new(0, 1, 0), new(2, 2, 0)]) { CountChanges = true };
+        optional.Sample(provider.Snapshot, provider.Rows, ref changed);
+        Check(optional.Status == SpellStatBatch.Changed && optional.Rows.IsEmpty && optional.Visited == 1, "list changed mid-read");
+        var fault = new Stats([new(0, 1, 0)]) { ThrowIndex = true };
+        optional.Sample(provider.Snapshot, provider.Rows, ref fault);
+        Check(optional.Status == SpellStatBatch.Faulted && provider.Snapshot.Status == SpellReadStatus.Available &&
+            provider.Rows.Length == 3 && optional.Rows.IsEmpty, "Stage B faults leave Stage A intact");
+        optional.Clear();
+        optional.Sample(provider.Snapshot, provider.Rows, ref fault);
+        Check(fault.Lookups == 1, "Stage B fault survives lifecycle clearing");
+
+        var all = new SpellStoredStats();
+        var available = new Stats([new(0, 1, 0)]);
+        for (int type = 0; type < 27; type++)
+        {
+            var single = new Roster([new(type, 1, 0)]);
+            provider.Sample(5 + type, 3, Run, Owner, ref single);
+            all.Sample(provider.Snapshot, provider.Rows, ref available);
+            Check(all.Type == type && all.Rows[0].Status == StoredStatStatus.Available, "generalized known ownership");
+        }
+        roster = new Roster([]);
+        provider.Sample(40, 3, Run, Owner, ref roster);
+        all.Sample(provider.Snapshot, provider.Rows, ref available);
+        Check(all.Status == SpellStatBatch.NoRepresentative && available.Lookups == 27, "empty roster performs no lookup");
     }
 
+    private static void PrimitiveCalculation()
+    {
+        const int id = 0;
+        const PrimitiveModifierKind ordinary = PrimitiveModifierKind.Static;
+        const PrimitiveModifierKind replace = PrimitiveModifierKind.Override;
+        var absent = new PrimitiveStatSource(true, null, []);
+        var characterFlat = new PrimitiveStatSource(true, new(900, 1), [new(id, ordinary, 10)]);
+        Check(PrimitiveSpellCalculation.TryCalculate(true, id, absent, absent, out float value) && value == 0 &&
+            PrimitiveSpellCalculation.TryCalculate(true, id, absent, characterFlat, out value) && value == 910 &&
+            !PrimitiveSpellCalculation.TryCalculate(false, id, absent, absent, out _), "missing field and dictionary-key cases");
+        var percent = new PrimitiveStatSource(true, new(20, 0), [new(id, PrimitiveModifierKind.MagicCircleBuff, 15)]);
+        Check(PrimitiveSpellCalculation.TryCalculate(true, id, percent, characterFlat, out value) && value == 25,
+            "spell base and mode win while the character modifier is appended");
+        var logarithmic = new PrimitiveStatSource(true, new(2, 2), [new(id, ordinary, 100)]);
+        Check(PrimitiveSpellCalculation.TryCalculate(true, id, logarithmic, absent, out value) &&
+            MathF.Abs(value - 2.9719887f) < 0.000002f, "verified power mode");
+        var overrideSpell = new PrimitiveStatSource(true, new(90, 0), [new(id, ordinary, 100), new(id, replace, 8), new(id, replace, 9)]);
+        var overrideCharacter = new PrimitiveStatSource(true, new(110, 1), [new(id, replace, 6)]);
+        Check(PrimitiveSpellCalculation.TryCalculate(true, id, overrideSpell, overrideCharacter, out value) && value == 8,
+            "first spell override bypasses arithmetic and later overrides");
+        Check(PrimitiveSpellCalculation.TryCalculate(true, id, percent, overrideCharacter, out value) && value == 6,
+            "character override wins when there is no spell override");
+        var doubleSum = new PrimitiveStatSource(true, new(0, 1), [new(id, ordinary, 16777216), new(id, ordinary, 1),
+            new(id, ordinary, -16777216)]);
+        Check(PrimitiveSpellCalculation.TryCalculate(true, id, doubleSum, absent, out value) && value == 1,
+            "Single inputs accumulate in Double before narrowing");
+        var large = new PrimitiveStatSource(true, new(0, 1), [new(id, ordinary, 1e30f), new(id, ordinary, 1)]);
+        var cancel = new PrimitiveStatSource(true, new(500, 1), [new(id, ordinary, -1e30f)]);
+        Check(PrimitiveSpellCalculation.TryCalculate(true, id, large, cancel, out value) && value == 0,
+            "append character values to the ordered sequence rather than rearranging terms");
+
+        var unknown = new PrimitiveStatSource(true, new(1, 0), [new(id, PrimitiveModifierKind.Unknown, 7)]);
+        var missingInputs = new PrimitiveStatSource(false, null, []);
+        var wrongStat = new PrimitiveStatSource(true, new(1, 0), [new(2, ordinary, 7)]);
+        var invalid = new PrimitiveStatSource(true, new(1, 2), [new(id, ordinary, -150)]);
+        var unsupportedMode = new PrimitiveStatSource(true, new(1, 4), []);
+        var oversized = new PrimitiveStatSource(true, new(1, 0), new PrimitiveModifier[33]);
+        Check(!PrimitiveSpellCalculation.TryCalculate(true, id, overrideSpell, unknown, out _) &&
+            !PrimitiveSpellCalculation.TryCalculate(true, id, overrideSpell, missingInputs, out _) &&
+            !PrimitiveSpellCalculation.TryCalculate(true, id, wrongStat, absent, out _) &&
+            !PrimitiveSpellCalculation.TryCalculate(true, id, invalid, absent, out _) &&
+            !PrimitiveSpellCalculation.TryCalculate(true, id, unsupportedMode, absent, out _) &&
+            !PrimitiveSpellCalculation.TryCalculate(true, id, oversized, absent, out _),
+            "incomplete, unresolved, out-of-domain and oversized input fail closed");
+    }
     private static void BoundedDiagnostics()
     {
         string root = "external";
         Check(SpellDiagnostics.Destination(root, _ => false) is null &&
             SpellDiagnostics.Destination(root, path => path.EndsWith(SpellDiagnostics.StoredMarker)) is null &&
-            SpellDiagnostics.Destination(root, path => path.EndsWith(SpellDiagnostics.Marker)) == Path.Combine(root, "SI-T021"),
+            SpellDiagnostics.Destination(root, path => path.EndsWith(SpellDiagnostics.Marker)) == Path.Combine(root, "SI-T023"),
             "marker-free and optional-marker-only sessions cannot start the probe");
         var cadence = new SampleCadence(5);
         Check(cadence.TryTake(0) && !cadence.TryTake(4) && cadence.TryTake(5) &&
             cadence.TryTake(20) && cadence.Skipped == 2, "nominal cadence without catch-up");
-        var diagnostics = new SpellDiagnostics("");
+        var diagnostics = new SpellDiagnostics("", true);
         var owned = new OwnedSpell[] { new(0, 1, 0) };
         var stat = new StoredSpellStat[] { new(0, StoredStatStatus.Available, 0, 0) };
         for (int i = 0; i <= SpellDiagnostics.SampleCapacity; i++)
@@ -163,7 +233,7 @@ internal static class SpellFoundationTests
         diagnostics.WriteTo(work, roster, stored);
         Check(work.ToString().Contains("total=1025,overwritten=1") &&
             roster.ToString().Contains("first_populated,0,0,0,Orb,1,0") &&
-            stored.ToString().Contains("first_stored,0,14,0,Available,0,0"), "first evidence survives overwrite");
+            stored.ToString().Contains("first_stored,0,14,0,0,Available,0,0,False"), "first evidence survives overwrite");
     }
 
     private static void Check(bool condition, string message)
@@ -191,21 +261,26 @@ internal static class SpellFoundationTests
 
     private struct Stats(SpellStatDatum[] values) : ISpellStatReader
     {
-        internal int Reads, Lookups;
-        internal bool ThrowIndex, Changed;
-        public readonly int? StatCount => values.Length;
+        internal int Reads, Lookups, LastType, LastSlot;
+        internal bool ThrowIndex, Changed, CountChanges;
+        public readonly int? StatCount => CountChanges && Reads != 0 ? values.Length - 1 : values.Length;
         public bool SelectStats(int type)
         {
             Lookups++;
+            LastType = type;
             return true;
         }
-        public SpellStatDatum StatAt(int index, int type)
+        public SpellStatDatum StatAt(int index)
         {
             if (ThrowIndex)
                 throw new InvalidOperationException();
             Reads++;
             return values[index];
         }
-        public readonly bool StatsStillCurrent(int type) => !Changed;
+        public bool StatsStillCurrent(SpellRosterSnapshot roster, int slot, int type)
+        {
+            LastSlot = slot;
+            return !Changed && roster.Count > slot && type == LastType;
+        }
     }
 }

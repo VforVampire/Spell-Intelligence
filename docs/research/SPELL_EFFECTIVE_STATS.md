@@ -2,6 +2,8 @@
 
 Static results for Steam app 2904000, build 27031902. Original MethodDef tokens use `N`. Generated interop MethodDefs use `G`. RVAs refer to GameAssembly and serve as offline analysis landmarks. The [SI-T021 binding dossier](SPELL_FOUNDATION_BINDINGS.md) provides the closed enum-list, dictionary and stat read evidence reused here.
 
+[SI-T023 modifier input discovery](SPELL_MODIFIER_INPUTS.md) adds generalized stored-field guards, exact candidate field readers and verified Double accumulation before the Single arithmetic helper. The historical Stage C boundary still applies to live acquisition.
+
 ## Mine scope and relevant consumers
 
 **VERIFIED.** `SpellType.Mine = 11`. `PlayerStats.AddSpell` (N `0600337B`, RVA `026F72A0`) constructs owned `SpellAttributes` and inserts it under the equipped enum key. The common constructor (N `060041C4`, `027BE090`) builds stats from the configuration entries, dispatches their modes through `StatTypeExtensions.GetCalculationType` at `027BE1F6`, and creates the runtime entries at `027BE206`. Additional critical-stat creation is visible at `027BE2D0` and `027BE355`. The special Size construction branch is keyed to Trail 8. This evidence justifies selected stat applicability and its default mode. Serialized Mine base values and the presence of each live entry remain **UNKNOWN**.

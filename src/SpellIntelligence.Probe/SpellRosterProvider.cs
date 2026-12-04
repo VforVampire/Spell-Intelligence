@@ -35,7 +35,8 @@ internal sealed class SpellRosterProvider
     internal SpellRosterSnapshot Snapshot { get; private set; } = new(0, 0, null, null, 0, 0, SpellReadStatus.NoRun);
     internal ReadOnlySpan<OwnedSpell> Rows => rows.AsSpan(0, Snapshot.Count);
     internal bool Faulted { get; private set; }
-    internal static string Label(int type) => (uint)type < labels.Length ? labels[type] : "Unknown";
+    internal static bool IsKnownType(int type) => (uint)type < labels.Length;
+    internal static string Label(int type) => IsKnownType(type) ? labels[type] : "Unknown";
 
     internal bool Boundary(long now, long run, RunIdentity? sceneRun)
     {
@@ -76,7 +77,7 @@ internal sealed class SpellRosterProvider
                     return;
                 }
                 int type = reader.TypeAt(i);
-                if ((uint)type >= labels.Length)
+                if (!IsKnownType(type))
                 {
                     Clear(now, run, sceneRun, SpellReadStatus.InvalidValue);
                     return;

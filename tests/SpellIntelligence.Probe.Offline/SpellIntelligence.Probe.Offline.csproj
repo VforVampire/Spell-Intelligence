@@ -28,5 +28,6 @@
     <Compile Include="../../src/SpellIntelligence.Probe/SpellRosterProvider.cs" Link="SpellRosterProvider.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/SpellStoredStats.cs" Link="SpellStoredStats.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/SpellDiagnostics.cs" Link="SpellDiagnostics.cs" />
+    <Compile Include="../../src/SpellIntelligence.Probe/PrimitiveSpellCalculation.cs" Link="PrimitiveSpellCalculation.cs" />
   </ItemGroup>
 </Project>

@@ -1,71 +1,77 @@
 namespace SpellIntelligence;
 
-internal enum StoredStatStatus { Unsupported, Missing, Available, Duplicate, Invalid }
+internal enum StoredStatStatus { Available, Duplicate, Invalid, UnknownIdentifier, UnsupportedIdentifier, MissingEntry, UnsupportedReceiver }
 internal enum SpellStatBatch { Disabled, PrerequisiteUnavailable, NoRepresentative, Available, Unavailable, Oversized, Changed, Faulted }
-internal readonly record struct StoredSpellStat(int Id, StoredStatStatus Status, float? Base = null, int? Mode = null);
-internal readonly record struct SpellStatDatum(int Id, float? Base = null, int? Mode = null);
+internal readonly record struct StoredSpellStat(int? Id, StoredStatStatus Status, float? Base = null, int? Mode = null,
+    bool DuplicateIdentifier = false);
+internal readonly record struct SpellStatDatum(int? Id, float? Base = null, int? Mode = null, bool UnsupportedReceiver = false);
 
 internal interface ISpellStatReader
 {
     int? StatCount { get; }
     bool SelectStats(int type);
-    SpellStatDatum StatAt(int index, int type);
-    bool StatsStillCurrent(int type);
+    SpellStatDatum StatAt(int index);
+    bool StatsStillCurrent(SpellRosterSnapshot roster, int slot, int type);
 }
 
 internal sealed class SpellStoredStats
 {
     internal const int Limit = 32;
-    internal const int RowCount = 10;
-    private const int EnergyZone = 2;
-    private const int Mine = 11;
-    private const int Arrow = 14;
-    private static readonly int[] representatives = { Arrow, EnergyZone, Mine };
-    private static readonly int[] ids = { 0, 1, 2, 3, 4, 5, 6, 12, 13, 20 };
-    private readonly StoredSpellStat[] rows = new StoredSpellStat[ids.Length];
-    internal ReadOnlySpan<StoredSpellStat> Rows => Status == SpellStatBatch.Available ? rows : ReadOnlySpan<StoredSpellStat>.Empty;
+    private const int IdentifierCount = 41;
+    internal const ulong KnownIdentifierMask = ((1UL << IdentifierCount) - 1) &
+        ~((1UL << 21) | (1UL << 28) | (1UL << 29) | (1UL << 31) | (1UL << 32));
+
+    private readonly StoredSpellStat[] rows = new StoredSpellStat[Limit];
+    private (long Run, RunIdentity? SceneRun, SpellOwnerKey? Owner) context;
+    private int nextType, rowCount;
+    private bool faulted;
+    internal ReadOnlySpan<StoredSpellStat> Rows => rows.AsSpan(0, rowCount);
     internal SpellStatBatch Status { get; private set; }
     internal int? Type { get; private set; }
-    private bool faulted;
-    private int nextRepresentative;
+    internal int Visited { get; private set; }
+    internal ulong? MissingIdentifierMask { get; private set; }
 
-    internal static bool Applies(int spell, int stat) => spell switch
-    {
-        EnergyZone => stat is 0 or 2 or 4 or 5 or 6 or 12 or 13 or 20,
-        Mine => stat is 0 or 2 or 6 or 12 or 13,
-        Arrow => stat is 0 or 2 or 3 or 12 or 13,
-        _ => false
-    };
+    internal static bool IsKnownIdentifier(int id) =>
+        (uint)id < IdentifierCount && (KnownIdentifierMask & (1UL << id)) != 0;
 
-    internal void Sample<T>(ReadOnlySpan<OwnedSpell> roster, ref T reader) where T : struct, ISpellStatReader
+    internal void Clear()
     {
-        Type = null;
+        context = default;
+        nextType = 0;
+        ResetObservation();
+        Status = faulted ? SpellStatBatch.Faulted : SpellStatBatch.PrerequisiteUnavailable;
+    }
+
+    internal void Sample<T>(SpellRosterSnapshot snapshot, ReadOnlySpan<OwnedSpell> roster, ref T reader)
+        where T : struct, ISpellStatReader
+    {
+        if (snapshot.Status != SpellReadStatus.Available || !snapshot.SceneRun.HasValue || !snapshot.Owner.HasValue ||
+            snapshot.Count != roster.Length || roster.Length > SpellRosterProvider.Limit)
+        {
+            Clear();
+            return;
+        }
+        ResetObservation();
         if (faulted)
         {
             Status = SpellStatBatch.Faulted;
             return;
         }
-        uint owned = 0;
-        foreach (OwnedSpell spell in roster)
+        var current = (snapshot.Run, snapshot.SceneRun, snapshot.Owner);
+        if (context != current)
         {
-            if ((uint)spell.Type < 32)
-                owned |= 1u << spell.Type;
+            context = current;
+            nextType = 0;
         }
-        for (int offset = 0; offset < representatives.Length; offset++)
-        {
-            int index = (nextRepresentative + offset) % representatives.Length;
-            int candidate = representatives[index];
-            if ((owned & (1u << candidate)) == 0)
-                continue;
-            Type = candidate;
-            nextRepresentative = (index + 1) % representatives.Length;
-            break;
-        }
-        if (Type is not int type)
+        int slot = ChooseSlot(roster);
+        if (slot < 0)
         {
             Status = SpellStatBatch.NoRepresentative;
             return;
         }
+        int type = roster[slot].Type;
+        Type = type;
+        nextType = type + 1;
         try
         {
             if (!reader.SelectStats(type) || reader.StatCount is not int count || count < 0)
@@ -78,8 +84,11 @@ internal sealed class SpellStoredStats
                 Status = SpellStatBatch.Oversized;
                 return;
             }
-            for (int i = 0; i < ids.Length; i++)
-                rows[i] = new(ids[i], Applies(type, ids[i]) ? StoredStatStatus.Missing : StoredStatStatus.Unsupported);
+
+            Span<int> firstSlots = stackalloc int[IdentifierCount];
+            firstSlots.Fill(-1);
+            ulong seen = 0;
+            bool allIdentifiersReadable = true;
             for (int i = 0; i < count; i++)
             {
                 if (reader.StatCount != count)
@@ -87,18 +96,45 @@ internal sealed class SpellStoredStats
                     Status = SpellStatBatch.Changed;
                     return;
                 }
-                SpellStatDatum value = reader.StatAt(i, type);
-                if (!Applies(type, value.Id))
+                Visited++;
+                SpellStatDatum value = reader.StatAt(i);
+                if (value.Id is not int id)
+                {
+                    allIdentifiersReadable = false;
+                    rows[i] = new(null, value.UnsupportedReceiver ? StoredStatStatus.UnsupportedReceiver : StoredStatStatus.MissingEntry);
                     continue;
-                int slot = Array.IndexOf(ids, value.Id);
-                StoredStatStatus status = rows[slot].Status != StoredStatStatus.Missing ? StoredStatStatus.Duplicate :
+                }
+
+                bool inDomain = (uint)id < IdentifierCount;
+                bool known = IsKnownIdentifier(id);
+                int first = inDomain ? firstSlots[id] : FindEarlier(i, id);
+                if (first >= 0)
+                {
+                    rows[first] = AsDuplicate(rows[first]);
+                    rows[i] = rows[first];
+                    continue;
+                }
+                if (inDomain)
+                    firstSlots[id] = i;
+
+                if (known)
+                    seen |= 1UL << id;
+                rows[i] = !inDomain ? new(id, StoredStatStatus.UnknownIdentifier) :
+                    !known ? new(id, StoredStatStatus.UnsupportedIdentifier) :
                     value.Base is float number && float.IsFinite(number) && value.Mode is >= 0 and <= 2
-                        ? StoredStatStatus.Available : StoredStatStatus.Invalid;
-                rows[slot] = status == StoredStatStatus.Available ? new(value.Id, status, value.Base, value.Mode)
-                    : new(value.Id, status);
+                        ? new(id, StoredStatStatus.Available, number, value.Mode)
+                        : new(id, StoredStatStatus.Invalid);
             }
-            Status = reader.StatCount == count && reader.StatsStillCurrent(type)
-                ? SpellStatBatch.Available : SpellStatBatch.Changed;
+
+            if (reader.StatCount != count || !reader.StatsStillCurrent(snapshot, slot, type) || reader.StatCount != count)
+            {
+                Status = SpellStatBatch.Changed;
+                return;
+            }
+            rowCount = count;
+            if (allIdentifiersReadable)
+                MissingIdentifierMask = KnownIdentifierMask & ~seen;
+            Status = SpellStatBatch.Available;
         }
         catch (Exception)
         {
@@ -106,4 +142,42 @@ internal sealed class SpellStoredStats
             Status = SpellStatBatch.Faulted;
         }
     }
+
+    private int ChooseSlot(ReadOnlySpan<OwnedSpell> roster)
+    {
+        int first = -1, next = -1;
+        for (int i = 0; i < roster.Length; i++)
+        {
+            int type = roster[i].Type;
+            if (!SpellRosterProvider.IsKnownType(type))
+                continue;
+            if (first < 0 || roster[first].Type > type)
+                first = i;
+            if (type >= nextType && (next < 0 || roster[next].Type > type))
+                next = i;
+        }
+        return next >= 0 ? next : first;
+    }
+
+    private void ResetObservation()
+    {
+        Type = null;
+        Visited = 0;
+        rowCount = 0;
+        MissingIdentifierMask = null;
+    }
+
+    private int FindEarlier(int index, int id)
+    {
+        for (int i = 0; i < index; i++)
+            if (rows[i].Id == id)
+                return i;
+        return -1;
+    }
+
+    private static StoredSpellStat AsDuplicate(StoredSpellStat row) => row.Status switch
+    {
+        StoredStatStatus.UnknownIdentifier or StoredStatStatus.UnsupportedIdentifier => row with { DuplicateIdentifier = true },
+        _ => new(row.Id, StoredStatStatus.Duplicate, DuplicateIdentifier: true)
+    };
 }
