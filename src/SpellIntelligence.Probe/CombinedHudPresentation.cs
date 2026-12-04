@@ -4,28 +4,26 @@ namespace SpellIntelligence;
 
 internal sealed class CombinedHudPresentation
 {
-    // The pinned build's admitted EnemyType.Crabling value.
-    private const int CrablingArchetype = 0;
-    private (float Current, float Maximum)? enemyHp, playerHp;
-    private float? contact, armor, dodge, reduction, currentEhp;
+    private readonly TypeRow crabling = new("Crabling");
+    private readonly TypeRow fleshCrab = new("FleshCrab");
+    private (float Current, float Maximum)? playerHp;
+    private float? armor, dodge, reduction, currentEhp;
 
-    internal string EnemyHealth { get; private set; } = "Target unavailable";
-    internal string EnemyContact { get; private set; } = "Source contact: --";
+    internal (string Health, string Contact) Crabling(long now) => crabling.At(now);
+    internal (string Health, string Contact) FleshCrab(long now) => fleshCrab.At(now);
     internal string PlayerHealth { get; private set; } = "Player HP: --";
     internal string PlayerStats { get; private set; } = "Armor: -- | Dodge: --";
     internal string ArmorReduction { get; private set; } = "Armor-only reduction: --";
     internal string CurrentEhp { get; private set; } = "Armor-only current EHP: --";
 
-    internal void Apply(ClockSnapshot clock, RunIdentity? run, EnemySnapshot enemy, DefenseSnapshot defense)
+    internal void Apply(ClockSnapshot clock, RunIdentity? run, EnemyCatalogSnapshot? enemy, DefenseSnapshot defense)
     {
         bool inRun = clock.Status == ClockStatus.Available && run.HasValue;
-        EnemyVitals? selected = inRun && enemy.RunLifecycle == clock.Lifecycle &&
-            enemy.EnemyLifecycle.HasValue &&
-            (enemy.Status is EnemyStatus.Available or EnemyStatus.Partial) &&
-            enemy.Identity is { Archetype: CrablingArchetype } &&
-            enemy.Vitals is EnemyVitals hp && hp.Current > 0 && ValidHp(hp.Current, hp.EffectiveMax)
-            ? hp : null;
-        UpdateEnemy(selected);
+        bool hasCatalog = inRun && enemy is { } catalog && catalog.Run == clock.Lifecycle &&
+            catalog.Scene == run!.Value.Scene &&
+            catalog.Coverage is EnemyDiscoveryCoverage.BoundedPartial or EnemyDiscoveryCoverage.StableCountPass;
+        crabling.Apply(hasCatalog ? enemy!.Value.Crabling : default, clock.Timestamp);
+        fleshCrab.Apply(hasCatalog ? enemy!.Value.FleshCrab : default, clock.Timestamp);
 
         bool hasDefense = inRun && defense.Run == clock.Lifecycle && defense.Lifecycle.HasValue &&
             defense.Key.HasValue && defense.Reason == DefenseReason.None &&
@@ -33,22 +31,56 @@ internal sealed class CombinedHudPresentation
         UpdateDefense(hasDefense ? defense : default, hasDefense);
     }
 
-    private void UpdateEnemy(EnemyVitals? selected)
+    private sealed class TypeRow
     {
-        (float Current, float Maximum)? health = selected is EnemyVitals hp ? (hp.Current, hp.EffectiveMax) : null;
-        if (enemyHp != health)
+        private readonly string label, empty;
+        private string? healthText, contactText;
+        private EnemyObservedRange? hp, contact;
+        private string? freshness;
+        private long? validBefore;
+
+        internal TypeRow(string label)
         {
-            enemyHp = health;
-            EnemyHealth = health is { } value
-                ? string.Create(CultureInfo.InvariantCulture, $"Crabling | HP {value.Current:G5} / {value.Maximum:G5}")
-                : "Target unavailable";
+            this.label = label;
+            empty = label + " | no recent observation";
         }
-        float? nextContact = Nonnegative(selected?.CachedContact);
-        if (contact != nextContact)
+
+        internal void Apply(in EnemyCatalogType row, long now)
         {
-            contact = nextContact;
-            EnemyContact = "Source contact: " + WithUnit(contact, " damage");
+            EnemyObservedRange? nextHp = row.ValidBefore > now && row.HpCount > 0 &&
+                ValidRange(row.EffectiveMaxHp) && row.EffectiveMaxHp!.Value.Minimum > 0 ? row.EffectiveMaxHp : null;
+            validBefore = nextHp.HasValue ? row.ValidBefore : null;
+            if (!nextHp.HasValue)
+                return;
+
+            EnemyObservedRange? nextContact = row.ContactCount > 0 && ValidRange(row.SourceContact) ? row.SourceContact : null;
+            string status = row.FreshHpCount <= 0 ? "recent" :
+                row.FreshHpCount < row.HpCount || (nextContact.HasValue && row.FreshContactCount < row.ContactCount)
+                    ? "fresh + recent" : "fresh";
+            if (hp != nextHp || freshness != status)
+            {
+                hp = nextHp;
+                freshness = status;
+                healthText = $"{label} | Max HP {Range(nextHp.Value)} [{status}]";
+            }
+            if (contactText is null || contact != nextContact)
+            {
+                contact = nextContact;
+                contactText = "Source contact: " + (contact is { } value ? Range(value) : "--");
+            }
         }
+
+        // The paint path only reads cached text. At a deadline it hides the entire affected row
+        // until Update can recompute the ranges from surviving identities.
+        internal (string Health, string Contact) At(long now) =>
+            validBefore > now ? (healthText!, contactText!) : (empty, string.Empty);
+
+        private static bool ValidRange(EnemyObservedRange? range) => range is { } value &&
+            float.IsFinite(value.Minimum) && float.IsFinite(value.Maximum) &&
+            value.Minimum >= 0 && value.Maximum >= value.Minimum;
+
+        private static string Range(EnemyObservedRange range) =>
+            range.IsSingle ? Number(range.Minimum) : $"{Number(range.Minimum)}-{Number(range.Maximum)}";
     }
 
     private void UpdateDefense(DefenseSnapshot defense, bool hasDefense)

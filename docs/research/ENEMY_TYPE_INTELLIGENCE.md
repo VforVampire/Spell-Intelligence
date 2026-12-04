@@ -1,5 +1,11 @@
 # Enemy type intelligence for Steam build 27031902
 
+## SI-T018 live scan and catalog
+
+One rotating catalog-only pass supersedes the live target-first schedule. The scanner stages up to 16 indexed results, checks registry size before each slot and after the pass, and applies the exact-class guarded observations only after those checks succeed. A size change detected during the pass clears the catalog and resets the cursor. Changes between passes preserve progress and flag uncertainty. A count-consistent pass gives slot-level evidence. Same-size membership changes and unvisited enemies still limit the inference.
+
+The two admitted archetypes, three-second observation lifetime and 128-identity cap come from SI-T017-R02. Compound identity and positive HP qualify observations. Observed effective maximum HP drives the type extrema. Optional cached source contact follows its own range and count. Early guard rejection may yield no key for invalidating a retained identity. Recent values express the age of observed samples. The individual-target class and adapter remain present for internal use. See [SI-TR-018](../reports/SI-TR-018.md) for comparative evidence and the proposed runtime gate.
+
 ## Archetype mapping and support
 
 **VERIFIED** from literal fields in generated `Runtime.dll` `EnemyType` TypeDef `0x020002A3`, cross-checked with the pinned Cpp2IL declarations. Names below are enum identifiers. Crabling is the sole admitted display name for the existing supported acquisition path. Other names do not verify prefab links, localization, encounter roles or eligibility.

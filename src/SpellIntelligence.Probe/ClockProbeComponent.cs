@@ -28,8 +28,8 @@ public sealed class ClockProbeComponent : MonoBehaviour
 
     public ClockProbeComponent(IntPtr pointer) : base(pointer) { }
 
-    internal void Configure(ManualLogSource logger, HudDiagnostics? recorder, bool hidden, string? enemyDirectory,
-        string? defenseDirectory, string? discoveryDirectory, string? catalogDirectory)
+    internal void Configure(ManualLogSource logger, HudDiagnostics? recorder, bool hidden,
+        string? defenseDirectory, string? catalogDirectory)
     {
         log = logger;
         diagnostics = recorder;
@@ -37,22 +37,11 @@ public sealed class ClockProbeComponent : MonoBehaviour
         unityThread = Environment.CurrentManagedThreadId;
         try
         {
-            enemyProbe = new EnemyProbe(enemyDirectory);
+            enemyProbe = new EnemyProbe();
         }
         catch (Exception error)
         {
             logger.LogError($"Enemy probe initialization failed ({error.GetType().Name}).");
-        }
-        if (discoveryDirectory is not null)
-        {
-            try
-            {
-                enemyProbe?.EnableDiscovery(discoveryDirectory);
-            }
-            catch (Exception error)
-            {
-                logger.LogError($"Enemy discovery initialization failed ({error.GetType().Name}).");
-            }
         }
         if (catalogDirectory is not null)
         {
@@ -151,13 +140,13 @@ public sealed class ClockProbeComponent : MonoBehaviour
         defenseProbe?.Observe(now, takeDefense, snapshot, run, receiver, Startup);
         if (diagnostics is null)
         {
-            sections.Apply(snapshot, run, enemyProbe?.Snapshot ?? default, defenseProbe?.Snapshot ?? default);
+            sections.Apply(snapshot, run, enemyProbe?.Snapshot, defenseProbe?.Snapshot ?? default);
         }
         else
         {
             long allocated = GC.GetAllocatedBytesForCurrentThread();
             long begin = Stopwatch.GetTimestamp();
-            sections.Apply(snapshot, run, enemyProbe?.Snapshot ?? default, defenseProbe?.Snapshot ?? default);
+            sections.Apply(snapshot, run, enemyProbe?.Snapshot, defenseProbe?.Snapshot ?? default);
             diagnostics.RecordClock(clockWork with
             {
                 SectionDuration = Stopwatch.GetTimestamp() - begin,
@@ -284,23 +273,7 @@ public sealed class ClockProbeComponent : MonoBehaviour
         {
             try
             {
-                enemyProbe.Export(Stopwatch.GetTimestamp());
-            }
-            catch (Exception error)
-            {
-                log?.LogError($"Enemy diagnostic export failed ({error.GetType().Name}).");
-            }
-            try
-            {
-                enemyProbe.ExportDiscovery();
-            }
-            catch (Exception error)
-            {
-                log?.LogError($"Enemy discovery export failed ({error.GetType().Name}).");
-            }
-            try
-            {
-                enemyProbe.ExportCatalog();
+                enemyProbe.Export();
             }
             catch (Exception error)
             {

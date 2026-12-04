@@ -1,6 +1,7 @@
 extern alias UnityCore;
 extern alias UnityImgui;
 
+using System.Diagnostics;
 using UnityCore::UnityEngine;
 using UnityImgui::UnityEngine;
 
@@ -13,7 +14,7 @@ internal sealed class MissionClockHud
     private GUIStyle? identityStyle, captionStyle, clockStyle;
     private GUIContent? identityLabel, captionLabel, clockLabel;
     private GUIContent[]? detailLabels;
-    private readonly string?[] lastDetails = new string?[8];
+    private readonly string?[] lastDetails = new string?[10];
     private string? lastText;
     private float fontScale;
 
@@ -90,24 +91,33 @@ internal sealed class MissionClockHud
     {
         detailLabels ??= new GUIContent[]
         {
-            new("Enemy (selected observed target)"), new(), new(),
+            new("Enemy types (observed)"), new(), new(), new(), new(),
             new("Defense"), new(), new(), new(), new()
         };
-        SetLabel(1, sections.EnemyHealth);
-        SetLabel(2, sections.EnemyContact);
-        SetLabel(4, sections.PlayerHealth);
-        SetLabel(5, sections.PlayerStats);
-        SetLabel(6, sections.ArmorReduction);
-        SetLabel(7, sections.CurrentEhp);
+        long now = Stopwatch.GetTimestamp();
+        var crabling = sections.Crabling(now);
+        var fleshCrab = sections.FleshCrab(now);
+        SetLabel(1, crabling.Health);
+        SetLabel(2, crabling.Contact);
+        SetLabel(3, fleshCrab.Health);
+        SetLabel(4, fleshCrab.Contact);
+        SetLabel(6, sections.PlayerHealth);
+        SetLabel(7, sections.PlayerStats);
+        SetLabel(8, sections.ArmorReduction);
+        SetLabel(9, sections.CurrentEhp);
 
         DrawRow(0, 84, layout, identityStyle!);
         DrawRow(1, 104, layout, captionStyle!);
-        DrawRow(2, 122, layout, captionStyle!);
-        DrawRow(3, 146, layout, identityStyle!);
-        DrawRow(4, 166, layout, captionStyle!);
-        DrawRow(5, 184, layout, captionStyle!);
+        if (crabling.Contact.Length != 0)
+            DrawRow(2, 122, layout, captionStyle!);
+        DrawRow(3, 140, layout, captionStyle!);
+        if (fleshCrab.Contact.Length != 0)
+            DrawRow(4, 158, layout, captionStyle!);
+        DrawRow(5, 182, layout, identityStyle!);
         DrawRow(6, 202, layout, captionStyle!);
         DrawRow(7, 220, layout, captionStyle!);
+        DrawRow(8, 238, layout, captionStyle!);
+        DrawRow(9, 256, layout, captionStyle!);
     }
 
     private void SetLabel(int index, string text)

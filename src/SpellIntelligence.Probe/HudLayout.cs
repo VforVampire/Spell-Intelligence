@@ -3,7 +3,7 @@ namespace SpellIntelligence;
 internal readonly record struct HudLayout(float X, float Y, float Scale, float MissionWidth, bool ShowDetails)
 {
     internal const float DetailWidth = 320f;
-    internal const float DetailBottom = 238f;
+    internal const float DetailBottom = 274f;
 
     internal static bool TryCreate(float safeX, float safeTop, float width, float height, int clockCharacters,
         out HudLayout layout)

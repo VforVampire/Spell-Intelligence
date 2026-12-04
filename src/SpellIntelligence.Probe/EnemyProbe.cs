@@ -4,91 +4,52 @@ namespace SpellIntelligence;
 
 internal sealed class EnemyProbe
 {
-    private readonly EnemySnapshotProvider provider = new();
+    private readonly EnemyCatalogAcquisition acquisition = new();
     private readonly SampleCadence cadence = new((Stopwatch.Frequency + 1) / 2);
-    private readonly EnemyDiagnostics? diagnostics;
-    private readonly EnemyDiscovery discovery = new(null, catalogEnabled: true);
-    private long? previousSample;
+    private EnemyCatalogDiagnostics? diagnostics;
 
-    internal EnemyProbe(string? directory)
-        => diagnostics = directory is not null ? new(directory) : null;
-
-    internal EnemySnapshot Snapshot => provider.Snapshot;
-    internal EnemyCatalogSnapshot CatalogSnapshot => discovery.CatalogSnapshot!.Value;
-    internal void EnableDiscovery(string directory) => discovery.EnableVerbose(directory);
-    internal void EnableCatalogDiagnostics(string directory) => discovery.EnableCatalogDiagnostics(directory);
+    internal EnemyCatalogSnapshot Snapshot => acquisition.Snapshot;
+    internal void EnableCatalogDiagnostics(string directory) => diagnostics = new(directory);
 
     internal void Observe(long now, ClockSnapshot clock, RunIdentity? run, StartupProfiler? startup)
     {
-        bool active = clock.Status == ClockStatus.Available && run.HasValue;
-        discovery.Boundary(now, clock.Lifecycle, active ? run?.Scene : null);
-        if (provider.Snapshot.Status == EnemyStatus.Faulted)
-            return;
-        provider.SetBoundary(now, clock.Lifecycle, active);
+        int? scene = clock.Status == ClockStatus.Available ? run?.Scene : null;
         if (!cadence.TryTake(now))
+        {
+            acquisition.Boundary(now, clock.Lifecycle, scene);
+            acquisition.Expire(now);
             return;
+        }
 
-        long? interval = previousSample is long last ? now - last : null;
-        previousSample = now;
-        bool profile = startup?.Needs(StartupAnchor.FirstSelectedEnemy) == true;
-        EnemyDiscovery? activeDiscovery = discovery.Enabled ? discovery : null;
-        activeDiscovery?.Capture.Reset();
-        bool measure = diagnostics is not null || profile || discovery.MeasuresWork;
+        bool profile = startup?.Needs(StartupAnchor.FirstActiveEnemy) == true;
+        bool measure = profile || diagnostics is not null;
         long allocated = measure ? GC.GetAllocatedBytesForCurrentThread() : 0;
         long begin = measure ? Stopwatch.GetTimestamp() : 0;
-        UnityEnemyRegistry registry = default;
-        EnemyObservation observation;
         try
         {
-            if (!active)
-                observation = new(provider.Snapshot, null, 0, 0, 0);
-            else if (!UnityEnemyRegistry.IsCurrentScene(run!.Value.Scene))
-                observation = new(provider.Clear(now, EnemyReason.InvalidScene), null, 0, 0, 0);
-            else
-            {
-                registry = new(Enemy.AllEnemies, run.Value.Scene, discovery.CatalogEnabled);
-                observation = provider.Sample(now, ref registry, activeDiscovery?.Capture);
-            }
+            UnityEnemyRegistry registry = default;
+            bool validScene = !acquisition.Faulted && scene is int handle && UnityEnemyRegistry.IsCurrentScene(handle);
+            if (validScene)
+                registry = new(Enemy.AllEnemies, scene!.Value, false);
+            acquisition.Sample(now, clock.Lifecycle, scene, validScene, ref registry);
         }
         catch (Exception)
         {
-            observation = new(provider.Clear(now, EnemyReason.ReadFailed), null, 0, 0, 0);
+            acquisition.Fail(now, clock.Lifecycle, scene);
         }
 
-        long elapsed = measure ? Stopwatch.GetTimestamp() - begin : 0;
-        long primaryBytes = measure ? GC.GetAllocatedBytesForCurrentThread() - allocated : 0;
-        var row = new EnemyDiagnosticRow(observation, run, interval, elapsed, registry.ScalarTicks,
-            primaryBytes, cadence.Skipped);
-        if (activeDiscovery is not null)
-        {
-            try
-            {
-                activeDiscovery.Observe(observation, active ? run : null, ref registry, elapsed, primaryBytes,
-                    begin, allocated);
-            }
-            catch (Exception)
-            {
-                activeDiscovery.Disable(now, clock.Lifecycle, active ? run?.Scene : null);
-            }
-        }
-        diagnostics?.Record(row, active);
+        if (!measure)
+            return;
+        long elapsed = Stopwatch.GetTimestamp() - begin;
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - allocated;
+        diagnostics?.Record(Snapshot, elapsed, bytes, false);
         if (profile)
         {
-            startup!.Record(StartupAnchor.FirstEnemy, begin, elapsed, row.ManagedBytes);
-            if (active)
-                startup.Record(StartupAnchor.FirstActiveEnemy, begin, elapsed, row.ManagedBytes);
-            if (observation.Snapshot.Identity.HasValue)
-                startup.Record(StartupAnchor.FirstSelectedEnemy, begin, elapsed, row.ManagedBytes);
+            startup!.Record(StartupAnchor.FirstEnemy, begin, elapsed, bytes);
+            if (scene.HasValue)
+                startup.Record(StartupAnchor.FirstActiveEnemy, begin, elapsed, bytes);
         }
     }
 
-    internal void Export(long now)
-    {
-        provider.Clear(now, EnemyReason.Teardown);
-        discovery.Boundary(now, provider.Snapshot.RunLifecycle, null);
-        diagnostics?.Export(provider.Snapshot);
-    }
-
-    internal void ExportDiscovery() => discovery.Export();
-    internal void ExportCatalog() => discovery.ExportCatalog();
+    internal void Export() => diagnostics?.Export(acquisition.Catalog);
 }

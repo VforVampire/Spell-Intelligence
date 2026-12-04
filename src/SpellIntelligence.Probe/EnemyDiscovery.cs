@@ -13,7 +13,8 @@ internal enum EnemyContactState { NotRead, Available, Missing, Invalid, Faulted 
 internal enum EnemyDiscoveryCoverage
 {
     NoRun, InvalidScene, RegistryUnavailable, RegistryChanged, TargetFault, TargetBudgetExhausted,
-    NoUnvisitedSlots, Scanned, ReadFailed, ContactReadFailed, CatalogClassReadFailed
+    NoUnvisitedSlots, Scanned, ReadFailed, ContactReadFailed, CatalogClassReadFailed,
+    BoundedPartial, StableCountPass
 }
 
 internal readonly record struct EnemyDiscoveryReading(EnemyReason Reason, EnemyGate Gate = EnemyGate.NotRead,

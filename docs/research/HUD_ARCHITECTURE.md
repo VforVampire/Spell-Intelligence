@@ -1,5 +1,11 @@
 # HUD architecture
 
+## SI-T018 catalog presentation
+
+The Enemy section is headed `Enemy types (observed)`. Crabling and FleshCrab have fixed two-line positions. The first line shows the sampled effective maximum HP and freshness. The second shows optional cached source contact. Equal extrema render as a single number and differing extrema render as a range. A type with no retained evidence displays `no recent observation`.
+
+The Unity-thread update applies the catalog only for the matching clock lifecycle and scene. The presentation caches both lines by visible values. Repaint checks a cached monotonic deadline and uses an empty fallback once any contributing identity reaches expiry. Expiry handling in Update recomputes the remaining extrema. The paint path reads managed presentation data and uses the same label and GUI state bindings. Two additional rows increase the detail height by 36 layout units. Mission Time keeps the existing compact fallback and Defense retains its fields and independent validity. See the [design preview](SI-T018-HUD-PREVIEW.png) and [technical report](../reports/SI-TR-018.md).
+
 ## SI-T016 combined presentation
 
 One host-owned component samples the accepted clock, enemy and defense providers and passes primitive snapshots to presentation. The clock's available run lifecycle gates both sections. Independent unavailable values or provider faults clear only affected rows. Formatting runs after acquisition and retains a fixed set of display strings. Native receiver reads remain in the existing adapters. HUD, enemy and defense diagnostic writers are opt-in. Functional sampling and defense statistics are independent of the marker files.

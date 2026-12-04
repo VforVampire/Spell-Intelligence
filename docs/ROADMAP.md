@@ -46,3 +46,7 @@ SI-AR-008 accepted [offline enemy discovery](reports/SI-TR-008.md) at 97/100. It
 [SI-T017-R01](reports/SI-TR-017-R01.md) was accepted at 94/100 for guarded diagnostic discovery. FleshCrab is eligible for scoped catalog implementation through the exact-class path. Combined acquisition missed its target and production runtime acceptance remains pending.
 
 [SI-AR-017-R02](reports/SI-TR-017-R02.md#si-ar-017-r02-management-acceptance) accepted the bounded two-type catalog and single-session functional performance at 95/100. Catalog continuity remains provisional. Phase 3 stays open and HUD integration remains a separate task.
+
+[SI-T018](reports/SI-TR-018.md) is at REVIEW for the offline catalog-first HUD implementation. Crabling and FleshCrab have fixed display positions and visible freshness. Catalog coverage, readability and performance await a separately authorized solo validation. Phase 3 remains open.
+
+[SI-AR-018](reports/SI-TR-018.md#si-ar-018-management-acceptance) accepted the two-archetype catalog-first HUD and single-session runtime scope at 95/100. Both performance targets passed. Phase 3 remains open.

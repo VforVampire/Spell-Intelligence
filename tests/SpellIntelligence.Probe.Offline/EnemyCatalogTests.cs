@@ -7,7 +7,101 @@ internal static class EnemyCatalogTests
         RangesAndEligibility();
         ExpiryEvictionAndHistory();
         ScanAndIsolation();
+        UnifiedRotation();
+        UnifiedInvalidation();
         Console.WriteLine("PASS: bounded enemy catalog exact-class admission, ranges, freshness, shared visits, isolation and evidence.");
+    }
+
+    private static void UnifiedRotation()
+    {
+        var acquisition = new EnemyCatalogAcquisition(30);
+        var registry = new UnifiedRegistry(35, slot => slot switch
+        {
+            3 => Read(0, 1, 462, 140, 405),
+            7 => Read(2, 2, 300, 100, 200),
+            17 => Read(1, 3, 825, 80, null),
+            _ => new(EnemyReason.EnemyMissing)
+        });
+        var visited = new List<int>();
+        for (int pass = 0; pass < 3; pass++)
+        {
+            registry.Visited.Clear();
+            acquisition.Sample(pass + 1, 2, 7, true, ref registry);
+            Check(registry.Visited.Count == EnemyCatalogAcquisition.VisitLimit &&
+                registry.Visited.Count == registry.Visited.Distinct().Count() &&
+                acquisition.Snapshot is { PrimaryVisits: 0, SupplementalVisits: 16,
+                    Coverage: EnemyDiscoveryCoverage.BoundedPartial } &&
+                acquisition.Snapshot.RotationStart == pass * 16, "one bounded rotating pass without target selection");
+            visited.AddRange(registry.Visited);
+            if (pass == 1)
+                Check(acquisition.Snapshot is { Crabling.FreshHpCount: 0, Crabling.HpCount: 1,
+                    FleshCrab: { FreshHpCount: 1, ContactCount: 0, EffectiveMaxHp.Minimum: 825 } },
+                    "distant supported type acquired with no telemetry and no target-starvation gate");
+        }
+        Check(visited.Take(35).SequenceEqual(Enumerable.Range(0, 35)) &&
+            acquisition.Snapshot.RotationNext == 13, "stable fixture visits all slots before cycling");
+
+        registry.Size = 34;
+        registry.Visited.Clear();
+        acquisition.Sample(4, 2, 7, true, ref registry);
+        Check(acquisition.Snapshot is { CountChanged: true, RotationStart: 13, RotationNext: 29 } &&
+            registry.Visited[0] == 13, "between-pass size changes flag uncertainty without restarting the cursor");
+
+        registry.Visited.Clear();
+        registry.ChangeDuringRead = true;
+        acquisition.Sample(5, 2, 7, true, ref registry);
+        Check(acquisition.Snapshot is { Coverage: EnemyDiscoveryCoverage.RegistryChanged, CountChanged: true,
+            RotationNext: null, SupplementalVisits: 1, Crabling.HpCount: 0, FleshCrab.HpCount: 0 },
+            "mid-pass size change discards staged readings, clears values and claims no scan completion");
+        registry.ChangeDuringRead = false;
+        registry.Size = 1;
+        registry.Visited.Clear();
+        acquisition.Sample(6, 2, 7, true, ref registry);
+        Check(acquisition.Snapshot is { Coverage: EnemyDiscoveryCoverage.StableCountPass, SupplementalVisits: 1,
+            RotationStart: 0, RotationNext: 0 }, "small registry inspected exactly once after recovery");
+        registry.Size = 0;
+        registry.Visited.Clear();
+        acquisition.Sample(7, 2, 7, true, ref registry);
+        Check(acquisition.Snapshot is { Coverage: EnemyDiscoveryCoverage.NoUnvisitedSlots, SupplementalVisits: 0 },
+            "empty registry produces an empty observation set");
+    }
+
+    private static void UnifiedInvalidation()
+    {
+        var acquisition = new EnemyCatalogAcquisition(3);
+        var reading = Read(0, 1, 462, 100, 405);
+        var registry = new UnifiedRegistry(1, _ => reading);
+        acquisition.Sample(1, 2, 7, true, ref registry);
+        Check(acquisition.Snapshot.Crabling is { ValidBefore: 4 }, "published expiry uses the observation timestamp");
+        acquisition.Expire(3);
+        Check(acquisition.Snapshot.Crabling.HpCount == 1, "retain before deadline");
+        acquisition.Expire(4);
+        Check(acquisition.Snapshot.Crabling.HpCount == 0, "clear at deadline between acquisitions");
+        acquisition.Sample(5, 2, 7, true, ref registry);
+        Check(acquisition.Snapshot.Expired == 1, "between-acquisition expiry survives in subsequent telemetry");
+
+        reading = Read(0, 1, 900, 0, 500) with { Identity = new EnemyIdentity(1, 10, 20, 30, 0) };
+        acquisition.Sample(6, 2, 7, true, ref registry);
+        Check(acquisition.Snapshot.Crabling.HpCount == 0, "compound identity replacement invalidates the old observation");
+        reading = Read(1, 2, 825, 825, float.PositiveInfinity);
+        acquisition.Sample(7, 2, 7, true, ref registry);
+        Check(acquisition.Snapshot.FleshCrab is { HpCount: 1, ContactCount: 0 }, "invalid optional contact does not hide HP");
+        acquisition.Boundary(8, 2, 9);
+        Check(acquisition.Snapshot.FleshCrab.HpCount == 0, "scene change clears before the next acquisition");
+        acquisition.Sample(9, 2, 9, true, ref registry);
+        acquisition.Boundary(10, 3, null);
+        Check(acquisition.Snapshot is { Coverage: EnemyDiscoveryCoverage.NoRun, Crabling.HpCount: 0, FleshCrab.HpCount: 0 },
+            "run exit clears all rows before the next acquisition");
+
+        reading = reading with { ContactState = EnemyContactState.Faulted };
+        acquisition.Sample(11, 4, 9, true, ref registry);
+        Check(acquisition.Faulted && acquisition.Snapshot is { Coverage: EnemyDiscoveryCoverage.ContactReadFailed,
+            FleshCrab.HpCount: 0 }, "guarded contact exception preserves the existing fail-closed latch");
+        registry.Visited.Clear();
+        reading = Read(0, 3, 462, 30, 405);
+        acquisition.Sample(12, 5, 10, true, ref registry);
+        Check(registry.Visited.Count == 0 && acquisition.Snapshot is { Coverage: EnemyDiscoveryCoverage.ReadFailed,
+            Crabling.HpCount: 0 }, "a later run cannot resume a faulted acquisition");
     }
 
     private static void RangesAndEligibility()
@@ -166,6 +260,24 @@ internal static class EnemyCatalogTests
     {
         if (!ok)
             throw new InvalidOperationException(name);
+    }
+
+    private struct UnifiedRegistry(int size, Func<int, EnemyDiscoveryReading> read) : IEnemyDiscoveryRegistry, IEnemyRegistry
+    {
+        internal int Size = size;
+        internal bool ChangeDuringRead;
+        internal List<int> Visited { get; } = [];
+        public readonly int? Count => ChangeDuringRead && Visited.Count != 0 ? Size - 1 : Size;
+
+        public readonly EnemyReading Read(int index, EnemyIdentity? selected)
+            => throw new InvalidOperationException("The live catalog must not use target selection.");
+
+        public readonly EnemyDiscoveryReading ReadDiscovery(int index, bool catalogOnly = false)
+        {
+            Check(catalogOnly, "live registry reads use the exact-class catalog path");
+            Visited.Add(index);
+            return read(index);
+        }
     }
 
     private struct Registry(int count, bool hasTarget) : IEnemyRegistry, IEnemyDiscoveryRegistry

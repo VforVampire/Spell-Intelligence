@@ -9,14 +9,16 @@ internal readonly record struct EnemyObservedRange(float Minimum, float Maximum)
 
 internal readonly record struct EnemyCatalogType(int Archetype, EnemyObservedRange? EffectiveMaxHp = null,
     EnemyObservedRange? SourceContact = null, int HpCount = 0, int ContactCount = 0,
-    int FreshHpCount = 0, int FreshContactCount = 0, long? LastObservedTick = null)
+    int FreshHpCount = 0, int FreshContactCount = 0, long? LastObservedTick = null,
+    long? ValidBefore = null)
 {
     internal string Label => Archetype == 0 ? "Crabling" : "FleshCrab";
 }
 
 internal readonly record struct EnemyCatalogSnapshot(long Tick, long Run, int? Scene, int? RegistrySize,
     int PrimaryVisits, int SupplementalVisits, EnemyDiscoveryCoverage Coverage, int Expired, int Evicted,
-    EnemyCatalogType Crabling, EnemyCatalogType FleshCrab);
+    EnemyCatalogType Crabling, EnemyCatalogType FleshCrab, int? RotationStart = null, int? RotationNext = null,
+    bool CountChanged = false);
 
 internal readonly record struct EnemyCatalogWitness(long Tick, long Run, int? Scene, EnemyIdentity Identity,
     float MaxHp, float? Contact);
@@ -30,8 +32,8 @@ internal sealed class EnemyTypeCatalog
     private readonly Entry[] entries;
     private readonly EnemyCatalogHistory[] history = new EnemyCatalogHistory[2];
     private readonly long freshnessTicks;
-    private int count, expired, evicted;
-    private long tick, run, sequence;
+    private int count, expired, evicted, expiredBetweenSamples;
+    private long tick, run, sequence, nextExpiry = long.MaxValue;
     private int? scene;
 
     internal EnemyTypeCatalog(long freshnessTicks, int capacity = Capacity)
@@ -60,7 +62,24 @@ internal sealed class EnemyTypeCatalog
     {
         Boundary(now, lifecycle, activeScene);
         tick = now;
-        expired = evicted = 0;
+        expired = expiredBetweenSamples;
+        expiredBetweenSamples = evicted = 0;
+        RemoveExpired(now);
+    }
+
+    internal void Expire(long now)
+    {
+        if (now < nextExpiry)
+            return;
+        int before = expired;
+        RemoveExpired(now);
+        expiredBetweenSamples += expired - before;
+        Publish(Snapshot.RegistrySize, Snapshot.PrimaryVisits, Snapshot.SupplementalVisits, Snapshot.Coverage,
+            Snapshot.RotationStart, Snapshot.RotationNext, Snapshot.CountChanged);
+    }
+
+    private void RemoveExpired(long now)
+    {
         for (int i = count - 1; i >= 0; i--)
         {
             if (now - entries[i].Tick < freshnessTicks)
@@ -70,7 +89,7 @@ internal sealed class EnemyTypeCatalog
         }
     }
 
-    internal void Observe(in EnemyDiscoveryReading reading)
+    internal void Observe(in EnemyDiscoveryReading reading, bool invalidateReplacedIdentity = false)
     {
         if (!scene.HasValue ||
             reading.Identity is not EnemyIdentity key || !Allows(key.Archetype) ||
@@ -94,7 +113,7 @@ internal sealed class EnemyTypeCatalog
 
         if (positivelyIneligible || !reading.EligibleHp || reading.Maximum is not float maximum)
         {
-            if (positivelyIneligible && found >= 0 && entries[found].Identity == key)
+            if (positivelyIneligible && found >= 0 && (invalidateReplacedIdentity || entries[found].Identity == key))
                 Remove(found);
             return;
         }
@@ -119,29 +138,35 @@ internal sealed class EnemyTypeCatalog
             total.FirstSuccess ?? new EnemyCatalogWitness(tick, run, scene, key, maximum, contact));
     }
 
-    internal void Publish(int? registrySize, int primaryVisits, int supplementalVisits, EnemyDiscoveryCoverage coverage)
+    internal void Publish(int? registrySize, int primaryVisits, int supplementalVisits, EnemyDiscoveryCoverage coverage,
+        int? rotationStart = null, int? rotationNext = null, bool countChanged = false)
     {
         TypeAccumulator crabling = default, fleshCrab = default;
+        nextExpiry = long.MaxValue;
         for (int i = 0; i < count; i++)
         {
             ref readonly Entry entry = ref entries[i];
+            long expiry = entry.Tick + freshnessTicks;
+            nextExpiry = Math.Min(nextExpiry, expiry);
             if (entry.Identity.Archetype == 0)
-                crabling.Add(entry, tick);
+                crabling.Add(entry, tick, expiry);
             else
-                fleshCrab.Add(entry, tick);
+                fleshCrab.Add(entry, tick, expiry);
         }
         Snapshot = new(tick, run, scene, registrySize, primaryVisits, supplementalVisits, coverage, expired, evicted,
-            crabling.Row(0), fleshCrab.Row(1));
+            crabling.Row(0), fleshCrab.Row(1), rotationStart, rotationNext, countChanged);
     }
 
     internal void Clear(long now, long lifecycle, int? activeScene, EnemyDiscoveryCoverage coverage,
-        int? registrySize = null, int primaryVisits = 0, int supplementalVisits = 0)
+        int? registrySize = null, int primaryVisits = 0, int supplementalVisits = 0,
+        int? rotationStart = null, bool countChanged = false)
     {
-        count = expired = evicted = 0;
+        count = expired = evicted = expiredBetweenSamples = 0;
         tick = now;
         run = lifecycle;
         scene = activeScene;
-        Publish(registrySize, primaryVisits, supplementalVisits, coverage);
+        Publish(registrySize, primaryVisits, supplementalVisits, coverage, rotationStart,
+            countChanged: countChanged || coverage == EnemyDiscoveryCoverage.RegistryChanged);
     }
 
     private void Remove(int index) => entries[index] = entries[--count];
@@ -152,14 +177,15 @@ internal sealed class EnemyTypeCatalog
     {
         private float hpMin, hpMax, contactMin, contactMax;
         private int hpCount, contactCount, freshHp, freshContact;
-        private long latest;
+        private long latest, earliestExpiry;
 
-        internal void Add(in Entry entry, long now)
+        internal void Add(in Entry entry, long now, long expiry)
         {
             var fresh = entry.Tick == now;
             hpMin = hpCount == 0 ? entry.MaxHp : Math.Min(hpMin, entry.MaxHp);
             hpMax = hpCount == 0 ? entry.MaxHp : Math.Max(hpMax, entry.MaxHp);
             latest = hpCount == 0 ? entry.Tick : Math.Max(latest, entry.Tick);
+            earliestExpiry = hpCount == 0 ? expiry : Math.Min(earliestExpiry, expiry);
             hpCount++;
             if (fresh)
                 freshHp++;
@@ -175,6 +201,7 @@ internal sealed class EnemyTypeCatalog
         internal readonly EnemyCatalogType Row(int archetype)
             => new(archetype, hpCount > 0 ? new(hpMin, hpMax) : null,
                 contactCount > 0 ? new(contactMin, contactMax) : null,
-                hpCount, contactCount, freshHp, freshContact, hpCount > 0 ? latest : null);
+                hpCount, contactCount, freshHp, freshContact, hpCount > 0 ? latest : null,
+                hpCount > 0 ? earliestExpiry : null);
     }
 }

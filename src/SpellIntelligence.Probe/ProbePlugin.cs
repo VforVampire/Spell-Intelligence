@@ -12,7 +12,7 @@ using UnityCore::UnityEngine;
 
 namespace SpellIntelligence;
 
-[BepInPlugin("spellintelligence.clock.probe", "Spell Intelligence", "0.8.0")]
+[BepInPlugin("spellintelligence.clock.probe", "Spell Intelligence", "0.9.0")]
 public sealed class ProbePlugin : BasePlugin
 {
     public override void Load()
@@ -23,7 +23,6 @@ public sealed class ProbePlugin : BasePlugin
             string work = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "SpellIntelligence", "Bootstrap", "SI-T005");
             HudTelemetry telemetry = HudTelemetry.Read(marker => File.Exists(Path.Combine(work, marker)));
-            string? discovery = EnemyDiscovery.Destination(work, File.Exists);
             string? catalog = EnemyCatalogDiagnostics.Destination(work, File.Exists);
             StartupProfiler? startup = null;
             if (telemetry.Startup)
@@ -43,8 +42,7 @@ public sealed class ProbePlugin : BasePlugin
             component.Startup = startup;
             long? configure = startup?.Begin(StartupAnchor.Configure);
             component.Configure(Log, telemetry.Hud ? new HudDiagnostics(work) : null, telemetry.Hidden,
-                telemetry.Enemy ? work : null, telemetry.Defense ? work : null,
-                Directory.Exists(discovery) ? discovery : null,
+                telemetry.Defense ? work : null,
                 Directory.Exists(catalog) ? catalog : null);
             startup?.End(StartupAnchor.Configure, configure);
         }
