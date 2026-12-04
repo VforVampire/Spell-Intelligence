@@ -18,17 +18,21 @@ internal sealed class SpellStoredStats
     internal const int Limit = 32;
     internal const int RowCount = 10;
     private const int EnergyZone = 2;
+    private const int Mine = 11;
     private const int Arrow = 14;
+    private static readonly int[] representatives = { Arrow, EnergyZone, Mine };
     private static readonly int[] ids = { 0, 1, 2, 3, 4, 5, 6, 12, 13, 20 };
     private readonly StoredSpellStat[] rows = new StoredSpellStat[ids.Length];
     internal ReadOnlySpan<StoredSpellStat> Rows => Status == SpellStatBatch.Available ? rows : ReadOnlySpan<StoredSpellStat>.Empty;
     internal SpellStatBatch Status { get; private set; }
     internal int? Type { get; private set; }
-    private bool faulted, nextEnergy;
+    private bool faulted;
+    private int nextRepresentative;
 
     internal static bool Applies(int spell, int stat) => spell switch
     {
         EnergyZone => stat is 0 or 2 or 4 or 5 or 6 or 12 or 13 or 20,
+        Mine => stat is 0 or 2 or 6 or 12 or 13,
         Arrow => stat is 0 or 2 or 3 or 12 or 13,
         _ => false
     };
@@ -41,20 +45,27 @@ internal sealed class SpellStoredStats
             Status = SpellStatBatch.Faulted;
             return;
         }
-        bool arrow = false, energy = false;
+        uint owned = 0;
         foreach (OwnedSpell spell in roster)
         {
-            arrow |= spell.Type == Arrow;
-            energy |= spell.Type == EnergyZone;
+            if ((uint)spell.Type < 32)
+                owned |= 1u << spell.Type;
         }
-        if (!arrow && !energy)
+        for (int offset = 0; offset < representatives.Length; offset++)
+        {
+            int index = (nextRepresentative + offset) % representatives.Length;
+            int candidate = representatives[index];
+            if ((owned & (1u << candidate)) == 0)
+                continue;
+            Type = candidate;
+            nextRepresentative = (index + 1) % representatives.Length;
+            break;
+        }
+        if (Type is not int type)
         {
             Status = SpellStatBatch.NoRepresentative;
             return;
         }
-        int type = energy && (!arrow || nextEnergy) ? EnergyZone : Arrow;
-        Type = type;
-        nextEnergy = type == Arrow;
         try
         {
             if (!reader.SelectStats(type) || reader.StatCount is not int count || count < 0)

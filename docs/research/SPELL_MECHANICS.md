@@ -15,6 +15,8 @@ The evidence is static. **VERIFIED** denotes a matched declaration, binding or i
 
 ## Stat types and modifier pipeline
 
+The [SI-T022 Mine and effective statistics dossier](SPELL_EFFECTIVE_STATS.md) extends the original findings with build-matched Mine consumers and confirmed lazy writes in conditional modifiers. SI-T021 established that Arrow is enum ID 14 and Book is 19. The Arrow row below records the original SI-T020 finding with its historical ID error.
+
 ### Calculation rules
 
 **VERIFIED.** `PlayerStats.GetSpellValue(SpellType, StatType)` first resolves a matching character stat and looks up the type in `attributeForSpells`. The spell-only branch calls `SpellAttributes.GetValue`. If there is a matching character stat and no matching local stat, `SpellAttributes.GetValueWithExtraModifiers` returns the character stat's own calculation. If both exist, it appends the spell modifiers first and character modifiers second to a newly allocated temporary list. The spell base and spell calculation mode determine the reduction. The character base is not added in that branch. A missing spell key goes through the dictionary indexer, which can throw. A missing local stat in the spell-only branch returns zero. A zero result can also be valid.

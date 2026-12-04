@@ -10,6 +10,7 @@ internal static class SpellFoundationTests
         RosterTransitions();
         RosterRejections();
         OptionalStats();
+        MineStoredStats();
         BoundedDiagnostics();
         Console.WriteLine("PASS: spell roster identity, availability, transitions, optional stored stats and bounded evidence.");
     }
@@ -109,6 +110,35 @@ internal static class SpellFoundationTests
             provider.Rows.Length == 2 && optional.Rows.IsEmpty, "optional fault preserves accepted roster");
         optional.Sample(provider.Rows, ref source);
         Check(source.Lookups == 2, "optional fault is latched in isolation");
+    }
+
+    private static void MineStoredStats()
+    {
+        var stored = new SpellStoredStats();
+        var reader = new Stats([new(0, 30, 0), new(2, 0.75f, 0), new(6, 1.25f, 2),
+            new(12, 10, 1), new(13, 150, 1), new(4, 7, 0), new(20, 3, 1)]);
+        OwnedSpell[] roster = [new(11, 6, 6), new(14, 1, 0), new(2, 2, 0)];
+        foreach (int expected in new[] { 14, 2, 11, 14 })
+        {
+            stored.Sample(roster, ref reader);
+            Check(stored.Type == expected && stored.Status == SpellStatBatch.Available, "three-family rotation");
+        }
+        stored.Sample([roster[0]], ref reader);
+        var rows = stored.Rows.ToArray();
+        Check(stored.Type == 11 && reader.Lookups == 5 &&
+            rows.Contains(new(0, StoredStatStatus.Available, 30, 0)) &&
+            rows.Contains(new(2, StoredStatStatus.Available, 0.75f, 0)) &&
+            rows.Contains(new(6, StoredStatStatus.Available, 1.25f, 2)) &&
+            rows.Contains(new(12, StoredStatStatus.Available, 10, 1)) &&
+            rows.Contains(new(13, StoredStatStatus.Available, 150, 1)) &&
+            rows.Contains(new(4, StoredStatStatus.Unsupported)) && rows.Contains(new(20, StoredStatStatus.Unsupported)),
+            "Mine uses the applicable fields and preserves the actual stored base and mode");
+        stored.Sample([new(19, 1, 0), new(43, 1, 0)], ref reader);
+        Check(stored.Type is null && stored.Status == SpellStatBatch.NoRepresentative && stored.Rows.IsEmpty &&
+            reader.Lookups == 5, "retired representative clears and unsupported spell performs no lookup");
+        var maximum = new Stats(new SpellStatDatum[32]);
+        stored.Sample([roster[0]], ref maximum);
+        Check(stored.Status == SpellStatBatch.Available && maximum.Reads == 32, "Mine keeps the established stat-list cap");
     }
 
     private static void BoundedDiagnostics()
