@@ -29,7 +29,7 @@ public sealed class ClockProbeComponent : MonoBehaviour
     public ClockProbeComponent(IntPtr pointer) : base(pointer) { }
 
     internal void Configure(ManualLogSource logger, HudDiagnostics? recorder, bool hidden,
-        string? defenseDirectory, string? catalogDirectory)
+        string? defenseDirectory, string? catalogDirectory, string? familyDirectory)
     {
         log = logger;
         diagnostics = recorder;
@@ -52,6 +52,17 @@ public sealed class ClockProbeComponent : MonoBehaviour
             catch (Exception error)
             {
                 logger.LogError($"Enemy catalog diagnostic initialization failed ({error.GetType().Name}).");
+            }
+        }
+        if (familyDirectory is not null)
+        {
+            try
+            {
+                enemyProbe?.EnableFamilyDiagnostics(familyDirectory);
+            }
+            catch (Exception error)
+            {
+                logger.LogError($"Enemy family diagnostic initialization failed ({error.GetType().Name}).");
             }
         }
         try
@@ -278,6 +289,14 @@ public sealed class ClockProbeComponent : MonoBehaviour
             catch (Exception error)
             {
                 log?.LogError($"Enemy catalog export failed ({error.GetType().Name}).");
+            }
+            try
+            {
+                enemyProbe.ExportFamily();
+            }
+            catch (Exception error)
+            {
+                log?.LogError($"Enemy family export failed ({error.GetType().Name}).");
             }
         }
         if (defenseProbe is not null && Environment.CurrentManagedThreadId == unityThread)

@@ -9,7 +9,103 @@ internal static class EnemyCatalogTests
         ScanAndIsolation();
         UnifiedRotation();
         UnifiedInvalidation();
+        FamilyDiscovery();
+        AllIdentifierEncounters();
         Console.WriteLine("PASS: bounded enemy catalog exact-class admission, ranges, freshness, shared visits, isolation and evidence.");
+    }
+
+    private static void AllIdentifierEncounters()
+    {
+        var family = new EnemyFamilyDiagnostics(string.Empty);
+        for (int index = 0; index < 3; index++)
+        {
+            family.ResetWork();
+            int start = index * EnemyCatalogAcquisition.VisitLimit;
+            int end = Math.Min(start + EnemyCatalogAcquisition.VisitLimit, EnemyFamilyDiagnostics.IdentifierCount);
+            for (int id = start; id < end; id++)
+            {
+                family.CaptureEncounter(id);
+                if (id is 2 or 3)
+                    family.AddWork(10, 0, rejected: id == 3);
+            }
+            family.Record(default(EnemyCatalogSnapshot) with { Tick = index + 1 },
+                ReadOnlySpan<EnemyDiscoveryReading>.Empty, 100, 20);
+        }
+        family.ResetWork();
+        family.CaptureEncounter(4);
+        family.CaptureEncounter(4);
+        family.CaptureEncounter(13);
+        family.CaptureEncounter(16);
+        family.CaptureEncounter(-1);
+        family.CaptureEncounter(44);
+        family.CaptureEncounter(int.MaxValue);
+        family.Record(default(EnemyCatalogSnapshot) with { Tick = 4, Coverage = EnemyDiscoveryCoverage.RegistryChanged },
+            ReadOnlySpan<EnemyDiscoveryReading>.Empty, 100, 20);
+        family.ResetWork();
+        for (int i = 0; i < EnemyCatalogAcquisition.VisitLimit + 1; i++)
+            family.CaptureEncounter(16);
+        family.Record(default(EnemyCatalogSnapshot) with { Tick = 5 },
+            ReadOnlySpan<EnemyDiscoveryReading>.Empty, 100, 20);
+
+        using var csv = new StringWriter();
+        family.WriteEncounters(csv);
+        string[] lines = csv.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Check(lines.Length == 46 && Enumerable.Range(0, 44).All(id => lines[id + 1].StartsWith($"{id},")),
+            "all 44 verified identifiers have stable CSV rows");
+        Check(lines[3] == "2,True,1,1,1,1,1,0,0,0" && lines[4] == "3,True,1,1,1,1,1,1,0,0" &&
+            lines[5] == "4,False,3,2,1,4,0,0,0,0" && lines[14] == "13,False,2,2,1,4,0,0,0,0" &&
+            lines[17] == "16,False,18,3,2,5,0,0,0,0" && lines[^1] == "unknown,False,3,1,4,4,0,0,0,0",
+            "counters separate guard outcomes, deduplicate acquisition counts, bound receipt staging and bucket unknown IDs");
+    }
+
+    private static void FamilyDiscovery()
+    {
+        Check(Enumerable.Range(0, 44).Where(EnemyFamilyDiagnostics.Candidate).SequenceEqual(new[] { 2, 3 }),
+            "only the previously reviewed diagnostic candidates can reach additional guards");
+        Check(EnemyFamilyDiagnostics.Destination("root", _ => false) is null, "family diagnostics default to disabled");
+        var family = new EnemyFamilyDiagnostics(string.Empty);
+        var catalog = new EnemyCatalogAcquisition(30);
+        var control = new EnemyCatalogAcquisition(30);
+        static EnemyDiscoveryReading Standard(int slot) => slot == 0
+            ? Read(0, 1, 462, 140, 405) : new(EnemyReason.DifferentArchetype);
+        var fixture = new UnifiedRegistry(6, slot => slot switch
+        {
+            1 => Read(2, 2, 500, 100, null) with { ContactState = EnemyContactState.Faulted },
+            2 => new(EnemyReason.Boss, EnemyGate.BossFlag, 3, Receiver: CatalogReceiver.Exact),
+            3 => new(EnemyReason.WrongHealthType, EnemyGate.ExactHealthClass, 2),
+            4 => Read(3, 4, 600, 0, 2),
+            5 => Read(43, 5, 750, 500, 4),
+            _ => Standard(slot)
+        });
+        var baseline = new UnifiedRegistry(6, Standard);
+        catalog.Sample(1, 2, 7, true, ref fixture);
+        control.Sample(1, 2, 7, true, ref baseline);
+        catalog.PublishFamily(family, 60, 20);
+        Check(!catalog.Faulted && catalog.Snapshot == control.Snapshot &&
+            fixture.Visited.SequenceEqual(baseline.Visited) && fixture.Visited.Distinct().Count() == 6,
+            "shared scan neither repeats a slot nor changes the catalog on diagnostic contact fault");
+
+        var failure = new UnifiedRegistry(6, slot => slot == 1
+            ? new(EnemyReason.ReadFailed, Archetype: 2) : Standard(slot));
+        for (int tick = 2; tick <= EnemyFamilyDiagnostics.VisitsPerType + 2; tick++)
+        {
+            catalog.Sample(tick, 2, 7, true, ref failure);
+            catalog.PublishFamily(family, 60, 20);
+        }
+        family.Latch(2);
+        Check(!family.MayRead(2) && family.MayRead(3) && !family.MayRead(1) && !family.MayRead(4) &&
+            !catalog.Faulted && catalog.Snapshot.Crabling.HpCount == 1,
+            "a candidate-specific diagnostic failure does not block the other candidate or the live catalog");
+        using var timing = new StringWriter();
+        using var summary = new StringWriter();
+        using var visits = new StringWriter();
+        family.WriteTo(timing, summary, visits);
+        Check(summary.ToString().Contains("2,67,1,0,1,3,True,ReadFailed,65") &&
+            summary.ToString().Contains("3,2,0,0,0,0,False,Boss,1") &&
+            summary.ToString().Contains("3,2,0,0,0,0,False,ZeroCurrentHp,1") &&
+            visits.ToString().Contains("2,first_eligible,1,2,7,2,102,202,2,Exact,ReceiverValidated,None,100,500,,Faulted") &&
+            !visits.ToString().Contains("43,recent"),
+            "bounded retention preserves first HP witness, independent contact faults and cumulative rejection reasons");
     }
 
     private static void UnifiedRotation()

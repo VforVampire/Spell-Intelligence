@@ -50,3 +50,14 @@ SI-AR-008 accepted [offline enemy discovery](reports/SI-TR-008.md) at 97/100. It
 [SI-T018](reports/SI-TR-018.md) is at REVIEW for the offline catalog-first HUD implementation. Crabling and FleshCrab have fixed display positions and visible freshness. Catalog coverage, readability and performance await a separately authorized solo validation. Phase 3 remains open.
 
 [SI-AR-018](reports/SI-TR-018.md#si-ar-018-management-acceptance) accepted the two-archetype catalog-first HUD and single-session runtime scope at 95/100. Both performance targets passed. Phase 3 remains open.
+
+[SI-T019](reports/SI-TR-019.md) is at offline REVIEW. The existing 16-slot scan can observe the two additional candidates with diagnostics enabled. Runtime evidence and any production expansion require separate review.
+
+## Phase 3 closure
+
+**ACCEPTED WITH DEFERRED SCOPE**, 2026-12-04. [SI-AR-019-R01](reports/SI-TR-019.md#si-ar-019-r01-management-acceptance) accepted bounded archetype diagnostics at 96/100. Production enemy coverage is Crabling and FleshCrab.
+
+- Enemy expansion remains open, including Tripod and Snipjaw receiver compatibility and overhead, other archetypes and families, exceptional health semantics, bosses and additional attack-damage paths.
+- Objective timing remains limited to the mapped active countdown path. Future objective onset remains UNKNOWN.
+- Startup optimization and attribution remain deferred to Phase 7.
+- Multiplayer, alternate resolutions, marker-free runtime operation and FleshCrab visual rendering remain unverified.

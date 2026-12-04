@@ -14,14 +14,17 @@ internal struct UnityEnemyRegistry : IEnemyRegistry, IEnemyDiscoveryRegistry
     private readonly EnemyList? enemies;
     private readonly int sceneHandle;
     private readonly bool attestPrimary;
+    private readonly EnemyFamilyDiagnostics? family;
     internal long ScalarTicks { get; private set; }
     public readonly int? Count => enemies?.Count;
 
-    internal UnityEnemyRegistry(EnemyList? enemies, int sceneHandle, bool attestPrimary)
+    internal UnityEnemyRegistry(EnemyList? enemies, int sceneHandle, bool attestPrimary,
+        EnemyFamilyDiagnostics? family = null)
     {
         this.enemies = enemies;
         this.sceneHandle = sceneHandle;
         this.attestPrimary = attestPrimary;
+        this.family = family;
         ScalarTicks = 0;
     }
 
@@ -67,7 +70,48 @@ internal struct UnityEnemyRegistry : IEnemyRegistry, IEnemyDiscoveryRegistry
 
     public EnemyDiscoveryReading ReadDiscovery(int index, bool catalogOnly = false)
     {
+        if (catalogOnly && family is not null)
+            return ReadFamilySlot(index, family);
         EnemyReading gate = ReadGates(index, null, true, catalogOnly, out Enemy? enemy, out EnemyHealthContainer? health);
+        return ReadDiscoveryScalars(gate, enemy, health);
+    }
+
+    private EnemyDiscoveryReading ReadFamilySlot(int index, EnemyFamilyDiagnostics recorder)
+    {
+        Enemy? enemy = enemies![index];
+        if (enemy is null || !enemy)
+            return new(EnemyReason.EnemyMissing, EnemyGate.EnemyObject);
+        int id = (int)enemy.EnemyType;
+        recorder.CaptureEncounter(id);
+        if (EnemyTypeCatalog.Allows(id))
+            return ReadDiscoveryScalars(ReadLinked(enemy, id, null, true, out var health), enemy, health);
+        if (!EnemyFamilyDiagnostics.Candidate(id))
+            return new(EnemyReason.DifferentArchetype, EnemyGate.Archetype, id);
+        if (!recorder.MayRead(id))
+            return new(EnemyReason.ReadFailed, EnemyGate.Archetype, id);
+
+        long started = Stopwatch.GetTimestamp(), allocated = GC.GetAllocatedBytesForCurrentThread();
+        bool rejected = true;
+        try
+        {
+            EnemyDiscoveryReading result = ReadDiscoveryScalars(ReadLinked(enemy, id, null, true, out var health), enemy, health);
+            rejected = !result.EligibleHp;
+            return result;
+        }
+        catch (Exception)
+        {
+            recorder.Latch(id);
+            return new(EnemyReason.ReadFailed, Archetype: id);
+        }
+        finally
+        {
+            recorder.AddWork(Stopwatch.GetTimestamp() - started, GC.GetAllocatedBytesForCurrentThread() - allocated, rejected);
+        }
+    }
+
+    private static EnemyDiscoveryReading ReadDiscoveryScalars(EnemyReading gate, Enemy? enemy,
+        EnemyHealthContainer? health)
+    {
         if (gate.Reason != EnemyReason.None)
             return EnemyDiscoveryReading.FromTarget(gate);
 
@@ -99,6 +143,13 @@ internal struct UnityEnemyRegistry : IEnemyRegistry, IEnemyDiscoveryRegistry
             : catalogOnly ? EnemyTypeCatalog.Allows(id) : EnemyDiscovery.Allows(id);
         if (!allowed)
             return Reject(EnemyReason.DifferentArchetype, EnemyGate.Archetype, id);
+        return ReadLinked(enemy, id, selected, discovery, out health);
+    }
+
+    private EnemyReading ReadLinked(Enemy enemy, int id, EnemyIdentity? selected, bool discovery,
+        out EnemyHealthContainer? health)
+    {
+        health = null;
         if (!InScene(enemy))
             return Reject(EnemyReason.InvalidScene, EnemyGate.EnemyScene, id);
         if (!enemy.IsSpawned)
@@ -128,7 +179,7 @@ internal struct UnityEnemyRegistry : IEnemyRegistry, IEnemyDiscoveryRegistry
         if (hitbox.NetworkObjectId != network || health.NetworkObjectId != network)
             return Reject(EnemyReason.NetworkMismatch, EnemyGate.Network, id);
         var identity = new EnemyIdentity(enemy.GetInstanceID(), hitbox.GetInstanceID(),
-            health.GetInstanceID(), network, (int)archetype);
+            health.GetInstanceID(), network, id);
         if (identity.Enemy == 0 || identity.Hitbox == 0 || identity.Health == 0)
             return Reject(EnemyReason.InvalidIdentity, EnemyGate.Identity, id);
         if (selected.HasValue && selected.Value != identity)

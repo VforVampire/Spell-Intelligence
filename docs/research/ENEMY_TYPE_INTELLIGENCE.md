@@ -1,5 +1,9 @@
 # Enemy type intelligence for Steam build 27031902
 
+## SI-T019 expansion evidence
+
+The [44-identifier matrix](ENEMY_ARCHETYPE_MATRIX.md) distinguishes the accepted exact-class acquisition family from candidates and evidence gaps. The optional SI-T019 diagnostic path can validate Tripod and Snipjaw inside the same 16-slot rotation. First eligible witnesses and counters survive visit overwrites. Production admission remains Crabling and FleshCrab. See [SI-TR-019](../reports/SI-TR-019.md) for fault isolation, timing semantics and the proposed runtime gate.
+
 ## SI-T018 live scan and catalog
 
 One rotating catalog-only pass supersedes the live target-first schedule. The scanner stages up to 16 indexed results, checks registry size before each slot and after the pass, and applies the exact-class guarded observations only after those checks succeed. A size change detected during the pass clears the catalog and resets the cursor. Changes between passes preserve progress and flag uncertainty. A count-consistent pass gives slot-level evidence. Same-size membership changes and unvisited enemies still limit the inference.

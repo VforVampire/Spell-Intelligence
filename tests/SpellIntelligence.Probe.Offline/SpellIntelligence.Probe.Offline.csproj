@@ -17,6 +17,7 @@
     <Compile Include="../../src/SpellIntelligence.Probe/EnemySnapshotProvider.cs" Link="EnemySnapshotProvider.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/EnemyDiscovery.cs" Link="EnemyDiscovery.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/EnemyCatalogAcquisition.cs" Link="EnemyCatalogAcquisition.cs" />
+    <Compile Include="../../src/SpellIntelligence.Probe/EnemyFamilyDiagnostics.cs" Link="EnemyFamilyDiagnostics.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/EnemyTypeCatalog.cs" Link="EnemyTypeCatalog.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/EnemyCatalogDiagnostics.cs" Link="EnemyCatalogDiagnostics.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/EnemyDiagnostics.cs" Link="EnemyDiagnostics.cs" />

@@ -7,9 +7,11 @@ internal sealed class EnemyProbe
     private readonly EnemyCatalogAcquisition acquisition = new();
     private readonly SampleCadence cadence = new((Stopwatch.Frequency + 1) / 2);
     private EnemyCatalogDiagnostics? diagnostics;
+    private EnemyFamilyDiagnostics? family;
 
     internal EnemyCatalogSnapshot Snapshot => acquisition.Snapshot;
     internal void EnableCatalogDiagnostics(string directory) => diagnostics = new(directory);
+    internal void EnableFamilyDiagnostics(string directory) => family = new(directory);
 
     internal void Observe(long now, ClockSnapshot clock, RunIdentity? run, StartupProfiler? startup)
     {
@@ -22,7 +24,8 @@ internal sealed class EnemyProbe
         }
 
         bool profile = startup?.Needs(StartupAnchor.FirstActiveEnemy) == true;
-        bool measure = profile || diagnostics is not null;
+        bool measure = profile || diagnostics is not null || family is not null;
+        family?.ResetWork();
         long allocated = measure ? GC.GetAllocatedBytesForCurrentThread() : 0;
         long begin = measure ? Stopwatch.GetTimestamp() : 0;
         try
@@ -30,7 +33,7 @@ internal sealed class EnemyProbe
             UnityEnemyRegistry registry = default;
             bool validScene = !acquisition.Faulted && scene is int handle && UnityEnemyRegistry.IsCurrentScene(handle);
             if (validScene)
-                registry = new(Enemy.AllEnemies, scene!.Value, false);
+                registry = new(Enemy.AllEnemies, scene!.Value, false, family);
             acquisition.Sample(now, clock.Lifecycle, scene, validScene, ref registry);
         }
         catch (Exception)
@@ -42,7 +45,9 @@ internal sealed class EnemyProbe
             return;
         long elapsed = Stopwatch.GetTimestamp() - begin;
         long bytes = GC.GetAllocatedBytesForCurrentThread() - allocated;
-        diagnostics?.Record(Snapshot, elapsed, bytes, false);
+        diagnostics?.Record(Snapshot, elapsed, bytes, family is not null);
+        if (family is not null)
+            acquisition.PublishFamily(family, elapsed, bytes);
         if (profile)
         {
             startup!.Record(StartupAnchor.FirstEnemy, begin, elapsed, bytes);
@@ -52,4 +57,5 @@ internal sealed class EnemyProbe
     }
 
     internal void Export() => diagnostics?.Export(acquisition.Catalog);
+    internal void ExportFamily() => family?.Export();
 }

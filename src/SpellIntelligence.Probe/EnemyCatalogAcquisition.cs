@@ -62,7 +62,8 @@ internal sealed class EnemyCatalogAcquisition
                 cursor = slot + 1 == count ? 0 : slot + 1;
                 EnemyDiscoveryReading reading = registry.ReadDiscovery(slot, catalogOnly: true);
                 readings[visited++] = reading;
-                if (reading.ContactState == EnemyContactState.Faulted)
+                if (reading.ContactState == EnemyContactState.Faulted &&
+                    !(reading.Archetype is int id && EnemyFamilyDiagnostics.Candidate(id)))
                 {
                     Fail(now, run, scene, EnemyDiscoveryCoverage.ContactReadFailed, count, visited, start);
                     return;
@@ -92,6 +93,13 @@ internal sealed class EnemyCatalogAcquisition
         {
             Fail(now, run, scene, EnemyDiscoveryCoverage.ReadFailed, size, visited, start);
         }
+    }
+
+    internal void PublishFamily(EnemyFamilyDiagnostics family, long ticks, long bytes)
+    {
+        EnemyCatalogSnapshot snapshot = Snapshot;
+        bool stable = snapshot.Coverage is EnemyDiscoveryCoverage.BoundedPartial or EnemyDiscoveryCoverage.StableCountPass;
+        family.Record(snapshot, readings.AsSpan(0, stable ? snapshot.SupplementalVisits : 0), ticks, bytes);
     }
 
     internal void Fail(long now, long run, int? scene, EnemyDiscoveryCoverage coverage = EnemyDiscoveryCoverage.ReadFailed,
