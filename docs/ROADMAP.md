@@ -61,3 +61,7 @@ SI-AR-008 accepted [offline enemy discovery](reports/SI-TR-008.md) at 97/100. It
 - Objective timing remains limited to the mapped active countdown path. Future objective onset remains UNKNOWN.
 - Startup optimization and attribution remain deferred to Phase 7.
 - Multiplayer, alternate resolutions, marker-free runtime operation and FleshCrab visual rendering remain unverified.
+
+## Phase 4 discovery
+
+[SI-T020](reports/SI-TR-020.md) is at offline REVIEW. The build-matched spell dossier separates equipped ownership, active instances, dynamic stat calculations and cast payloads. The initial runtime gate is a separately approved bounded owned-roster probe. Element coefficients, effective-stat polling, actual spell damage attribution and upgrade simulation remain open.
