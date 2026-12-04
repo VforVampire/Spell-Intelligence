@@ -60,8 +60,8 @@ SI-AR-008 accepted [offline enemy discovery](reports/SI-TR-008.md) at 97/100. It
 - Enemy expansion remains open, including Tripod and Snipjaw receiver compatibility and overhead, other archetypes and families, exceptional health semantics, bosses and additional attack-damage paths.
 - Objective timing remains limited to the mapped active countdown path. Future objective onset remains UNKNOWN.
 - Startup optimization and attribution remain deferred to Phase 7.
-- Multiplayer, alternate resolutions, marker-free runtime operation and FleshCrab visual rendering remain unverified.
+- Multiplayer, alternate resolutions and marker-free runtime operation remain unverified. [SI-AR-021](reports/SI-TR-021.md#si-ar-021-management-acceptance) adds visual evidence of simultaneous Crabling and FleshCrab rendering during one paused solo mission. The defense HUD overlap with the native Resume button is deferred.
 
 ## Phase 4 discovery
 
-[SI-T020](reports/SI-TR-020.md) is at offline REVIEW. The build-matched spell dossier separates equipped ownership, active instances, dynamic stat calculations and cast payloads. The initial runtime gate is a separately approved bounded owned-roster probe. Element coefficients, effective-stat polling, actual spell damage attribution and upgrade simulation remain open.
+[SI-T020](reports/SI-TR-020.md) was accepted at 97/100 for offline discovery. The build-matched spell dossier separates equipped ownership, active instances, dynamic stat calculations and cast payloads. [SI-AR-021](reports/SI-TR-021.md#si-ar-021-management-acceptance) accepted the Spell Foundation implementation and observed Stage A runtime at 95/100. Successful Stage B reads and performance with the full workload remain open, along with element coefficients, effective-stat polling, actual spell damage attribution and upgrade simulation.

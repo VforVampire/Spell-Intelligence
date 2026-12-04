@@ -25,5 +25,8 @@
     <Compile Include="../../src/SpellIntelligence.Probe/DefenseSelection.cs" Link="DefenseSelection.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/DefenseDiagnostics.cs" Link="DefenseDiagnostics.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/StartupProfiler.cs" Link="StartupProfiler.cs" />
+    <Compile Include="../../src/SpellIntelligence.Probe/SpellRosterProvider.cs" Link="SpellRosterProvider.cs" />
+    <Compile Include="../../src/SpellIntelligence.Probe/SpellStoredStats.cs" Link="SpellStoredStats.cs" />
+    <Compile Include="../../src/SpellIntelligence.Probe/SpellDiagnostics.cs" Link="SpellDiagnostics.cs" />
   </ItemGroup>
 </Project>

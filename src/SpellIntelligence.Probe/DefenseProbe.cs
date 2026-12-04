@@ -2,6 +2,8 @@ using System.Diagnostics;
 
 namespace SpellIntelligence;
 
+internal readonly record struct SharedDefenseRead(DefenseOwnerContext? Owner, long Ticks, long Bytes);
+
 internal sealed class DefenseProbe
 {
     private readonly DefenseSnapshotProvider provider = new();
@@ -16,27 +18,29 @@ internal sealed class DefenseProbe
     internal DefenseSnapshot Snapshot => provider.Snapshot;
     internal bool Take(long now) => !directFault && cadence.TryTake(now);
 
-    internal void Observe(long now, bool take, ClockSnapshot clock, RunIdentity? run, RunManager? manager, StartupProfiler? startup)
+    internal SharedDefenseRead Observe(long now, bool take, ClockSnapshot clock, RunIdentity? run,
+        RunManager? manager, StartupProfiler? startup, bool measureShared)
     {
         bool active = clock.Status == ClockStatus.Available && run.HasValue;
         provider.Boundary(now, clock.Lifecycle, active);
         if (!take)
-            return;
+            return default;
 
         long? interval = previous is long last ? now - last : null;
         previous = now;
         DefenseScan identities = default, actors = default, stats = default;
         GameplayPlayerIdentity? identity = null;
         PlayerHealthContainer? health = null;
+        DefenseOwnerContext? owner = null;
         bool profile = startup?.Needs(StartupAnchor.FirstDefenseStats) == true;
-        bool measure = diagnostics is not null || profile;
+        bool measure = diagnostics is not null || profile || measureShared;
         long allocation = measure ? GC.GetAllocatedBytesForCurrentThread() : 0;
         long begin = measure ? Stopwatch.GetTimestamp() : 0;
         DefenseDirect direct;
         try
         {
             direct = active && manager is not null
-                ? UnityDefenseAcquisition.Read(manager, run!.Value.Scene, ref identities, ref actors, out identity, out health)
+                ? UnityDefenseAcquisition.Read(manager, run!.Value.Scene, ref identities, ref actors, out identity, out health, out owner)
                 : new(active ? DefenseReason.ManagerUnavailable : DefenseReason.NoRun);
         }
         catch (Exception)
@@ -89,6 +93,7 @@ internal sealed class DefenseProbe
             if (snapshot.Armor.Status == DefenseStatStatus.Valid || snapshot.Dodge.Status == DefenseStatStatus.Valid)
                 startup.Record(StartupAnchor.FirstDefenseStats, statBegin, statTicks, statBytes);
         }
+        return new(owner, directTicks, directBytes);
     }
 
     internal void Export(long now)

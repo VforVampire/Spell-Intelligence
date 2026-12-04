@@ -20,16 +20,18 @@ public sealed class ClockProbeComponent : MonoBehaviour
     private HudDiagnostics? diagnostics;
     private EnemyProbe? enemyProbe;
     private DefenseProbe? defenseProbe;
+    private SpellProbe? spellProbe;
     internal StartupProfiler? Startup;
     private readonly Func<ClockReading> read = ReadClock;
     private ManualLogSource? log;
     private int unityThread;
-    private bool initialized, stopped, hideHud, renderFault;
+    private bool initialized, stopped, hideHud, renderFault, spellDiagnosticsFault;
 
     public ClockProbeComponent(IntPtr pointer) : base(pointer) { }
 
     internal void Configure(ManualLogSource logger, HudDiagnostics? recorder, bool hidden,
-        string? defenseDirectory, string? catalogDirectory, string? familyDirectory)
+        string? defenseDirectory, string? catalogDirectory, string? familyDirectory,
+        string? spellDirectory, bool readStoredSpells)
     {
         log = logger;
         diagnostics = recorder;
@@ -73,6 +75,17 @@ public sealed class ClockProbeComponent : MonoBehaviour
         {
             logger.LogError($"Defense probe initialization failed ({error.GetType().Name}).");
         }
+        if (spellDirectory is not null)
+        {
+            try
+            {
+                spellProbe = new SpellProbe(spellDirectory, readStoredSpells);
+            }
+            catch (Exception error)
+            {
+                logger.LogError($"Spell probe initialization failed ({error.GetType().Name}).");
+            }
+        }
     }
 
     private void Update()
@@ -109,20 +122,22 @@ public sealed class ClockProbeComponent : MonoBehaviour
             return;
 
         bool takeDefense = defenseProbe?.Take(now) == true;
+        bool takeSpell = !spellDiagnosticsFault && spellProbe?.Take(now) == true;
+        bool useReceiver = takeDefense || takeSpell;
         ClockSnapshot snapshot;
         HudDiagnostics.ClockWork clockWork = default;
         RunManager? receiver = null;
         bool profileClock = Startup is not null && Startup.Needs(StartupAnchor.FirstAvailableClock);
         if (diagnostics is null && !profileClock)
         {
-            snapshot = takeDefense ? SampleWithReceiver(now, out receiver) : provider.Sample(now, read);
+            snapshot = useReceiver ? SampleWithReceiver(now, out receiver) : provider.Sample(now, read);
             presentation.Apply(snapshot);
         }
         else
         {
             long bytesBefore = GC.GetAllocatedBytesForCurrentThread();
             long begin = Stopwatch.GetTimestamp();
-            snapshot = takeDefense ? SampleWithReceiver(now, out receiver) : provider.Sample(now, read);
+            snapshot = useReceiver ? SampleWithReceiver(now, out receiver) : provider.Sample(now, read);
             long end = Stopwatch.GetTimestamp();
             long afterSample = GC.GetAllocatedBytesForCurrentThread();
             presentation.Apply(snapshot);
@@ -148,7 +163,19 @@ public sealed class ClockProbeComponent : MonoBehaviour
         }
         RunIdentity? run = provider.ActiveRun;
         enemyProbe?.Observe(now, snapshot, run, Startup);
-        defenseProbe?.Observe(now, takeDefense, snapshot, run, receiver, Startup);
+        SharedDefenseRead shared = defenseProbe?.Observe(now, takeDefense, snapshot, run, receiver, Startup, takeSpell) ?? default;
+        if (spellProbe is not null && !spellDiagnosticsFault)
+        {
+            try
+            {
+                spellProbe.Observe(now, takeSpell, snapshot, run, receiver, takeDefense, shared);
+            }
+            catch (Exception error)
+            {
+                spellDiagnosticsFault = true;
+                log.LogError($"Spell diagnostics disabled ({error.GetType().Name}).");
+            }
+        }
         if (diagnostics is null)
         {
             sections.Apply(snapshot, run, enemyProbe?.Snapshot, defenseProbe?.Snapshot ?? default);
@@ -308,6 +335,18 @@ public sealed class ClockProbeComponent : MonoBehaviour
             catch (Exception error)
             {
                 log?.LogError($"Defense diagnostic export failed ({error.GetType().Name}).");
+            }
+        }
+        if (spellProbe is not null && Environment.CurrentManagedThreadId == unityThread)
+        {
+            try
+            {
+                spellProbe.Observe(provider.Snapshot.Timestamp, false, provider.Snapshot, null, null, false, default);
+                spellProbe.Export();
+            }
+            catch (Exception error)
+            {
+                log?.LogError($"Spell diagnostic export failed ({error.GetType().Name}).");
             }
         }
         if (log is null || diagnostics is null)

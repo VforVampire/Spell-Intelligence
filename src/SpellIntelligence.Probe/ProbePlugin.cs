@@ -12,7 +12,7 @@ using UnityCore::UnityEngine;
 
 namespace SpellIntelligence;
 
-[BepInPlugin("spellintelligence.clock.probe", "Spell Intelligence", "0.10.1")]
+[BepInPlugin("spellintelligence.clock.probe", "Spell Intelligence", "0.11.0")]
 public sealed class ProbePlugin : BasePlugin
 {
     public override void Load()
@@ -25,6 +25,8 @@ public sealed class ProbePlugin : BasePlugin
             HudTelemetry telemetry = HudTelemetry.Read(marker => File.Exists(Path.Combine(work, marker)));
             string? catalog = EnemyCatalogDiagnostics.Destination(work, File.Exists);
             string? family = EnemyFamilyDiagnostics.Destination(work, File.Exists);
+            string? spells = SpellDiagnostics.Destination(work, File.Exists);
+            bool spellEnabled = Directory.Exists(spells);
             StartupProfiler? startup = null;
             if (telemetry.Startup)
             {
@@ -45,7 +47,8 @@ public sealed class ProbePlugin : BasePlugin
             component.Configure(Log, telemetry.Hud ? new HudDiagnostics(work) : null, telemetry.Hidden,
                 telemetry.Defense ? work : null,
                 Directory.Exists(catalog) ? catalog : null,
-                Directory.Exists(family) ? family : null);
+                Directory.Exists(family) ? family : null, spellEnabled ? spells : null,
+                spellEnabled && File.Exists(Path.Combine(work, SpellDiagnostics.StoredMarker)));
             startup?.End(StartupAnchor.Configure, configure);
         }
         catch (Exception error)

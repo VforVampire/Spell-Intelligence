@@ -78,6 +78,7 @@ EnemyCatalogTests.Run();
 DefenseProbeTests.Run();
 StartupProfilerTests.Run();
 CombinedHudTests.Run();
+SpellFoundationTests.RunTests();
 
 static void Check(bool ok, string name)
 {

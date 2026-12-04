@@ -1,0 +1,37 @@
+# Spell foundation bindings
+
+SI-T021 static evidence for Steam app 2904000, build 27031902, Windows x64 IL2CPP. Original metadata and generated interop tokens use separate namespaces. `N` denotes an original metadata token and `G` a generated assembly token. Addresses are GameAssembly RVAs used for offline inspection only.
+
+## Stage A
+
+| Operation | **VERIFIED** original path | **VERIFIED** generated path and failure behavior |
+| --- | --- | --- |
+| `PlayerStats.GetEquippedSpells()` | Runtime N `06003388`, RVA `008984E0`. Direct equipped-list field read. | Runtime G `06006196`. Invoke, raise interop exception if present, wrap the returned reference. Null is unavailable. |
+| `PlayerStats.GetLevel(SpellType)` | Runtime N `06003386`, RVA `026F8320`. The call at `026F8360` uses the exact dictionary indexer, then reads level. | Runtime G `06006194`. Pass the four-byte enum by address and unbox Int32. A missing key can throw through the wrapper. |
+| `PlayerStats.GetElement(SpellType)` | Runtime N `06003387`, RVA `026F7D20`. The call at `026F7D60` uses the same dictionary indexer, then reads owned infusion. | Runtime G `06006195`. Pass the enum by address and unbox `ElementType`. A missing key can throw through the wrapper. |
+| `List<SpellType>.Count` | mscorlib N `06002DD4`, exact method spec 248522, class instantiation 584. Value-enum sharing uses canonical spec 95997, table row 85420, pointer index 85064, RVA `006B4360`. The body loads the list size field. | Il2Cppmscorlib G `06004A54`. Resolve the closed method, invoke, raise any interop exception and unbox Int32. |
+| `List<SpellType>[Int32]` | mscorlib N `06002DDA`, exact spec 248523, instantiation 584. Canonical spec 95998, row 85421, pointer index 85065, RVA `011F6B30`. The body bounds-checks the index and backing array and returns a four-byte value in EAX. | Il2Cppmscorlib G `06004A5A`. Invoke with the index by address, raise any interop exception, then call `PointerToValueGeneric<T>(result, false, true)` (Interop.Runtime G `06000033`). For value type `SpellType`, a non-null result takes `UnboxUnsafe<T>`. |
+
+**VERIFIED.** The original generic table does not have distinct body rows for exact specs 248522 and 248523. The game's own concrete call sites establish the value-enum specialization. `GameplayPlayerOverviewUI.ShowSpells` at `0261B290` uses exact Count metadata at `04E72640` and compares the size inline at `0261B3FB`. At `0261B405` it loads metadata usage `04E72740` for exact indexer spec 248523 and at `0261B411` calls `011F6B30`. `SpellSlotLayout.ShowSpells` at `027BE6C0` independently loads that enum method info at `027BE77B` and calls the same value body at `027BE78A`. Its nearby reference-list call at `027BE776` targets a separate body at `01171780`.
+
+**VERIFIED.** The generated enum `SpellType.value__` signature is `06 08`, an Int32 field. The pinned enum has 27 contiguous IDs, including Orb 0, EnergyZone 2, Arrow 14 and Book 19. The pinned `ElementType` domain is 0–20, with 0 representing no owned infusion. The final offline fixtures assert Arrow and Book explicitly.
+
+**UNKNOWN.** The generated generic conversion can yield a default for null, which is also the legitimate Orb ID. The original value body returns a scalar on success. Loader-side closed generic resolution, invocation, and return boxing must still be checked against live native UI equipment. The value conversion skips the reference-object pool for a non-null result. Native invocation, managed wrapper construction, exception translation and lazy class or generic metadata initialization may allocate or add first-use latency.
+
+## Stage B
+
+| Operation | **VERIFIED** original path | **VERIFIED** generated path and failure behavior |
+| --- | --- | --- |
+| `PlayerStats.attributeForSpells` | Runtime field `040020A8`. The owner constructor at `026F9550` calls the standard dictionary constructor at `026F95DA` (target `01D6FAB0`). The inspected construction supplies no custom comparer. | Runtime G `060061B6`. Resolve field offset through the existing generated wrapper and wrap the field reference. |
+| `Dictionary<SpellType, SpellAttributes>.TryGetValue` | mscorlib N `06002D61`. Exact spec 242192, class instantiation 2782, metadata usage `04E86EF8`. Original `PlayerStats.SetSpellStats` loads it at `026F8FED` and calls `01D7C4B0` at `026F9003`. The canonical Int32Enum/Object spec is 30059, row 24841, pointer index 24807, invoker 6002. | Il2Cppmscorlib G `060049D5`. Pass the four-byte enum by address plus an out-reference slot, invoke, raise any interop exception, then convert the out reference via `PointerToValueGeneric<SpellAttributes>(..., false, false)` and unbox the Boolean. |
+| Dictionary indexer used by Stage A | Exact spec 242194. Canonical Int32Enum/Object spec 30062, row 24844, pointer index 24810, invoker 16536, RVA `01D819E0`. | Indirectly reached by the concrete level and infusion calls. |
+| `SpellAttributes.Stats` and `List<Stat>` | Runtime N `060041C3`, RVA `006B42F0`, direct list field read. Count and indexer use reference-list sharing specs 98354/98355, RVAs `006B4360`/`01171780`. SI-T011 used the same closed `List<Stat>` for accepted defense validation. | Runtime G `06007B7B` wraps the list reference. Its existing closed list accessor path handles reference elements. |
+| `Stat.StatType`, `BaseValue`, `StatCalculationType` | Runtime N `060033DE`, `060033E1`, `060033E2`, RVAs `0067ED10`, `0071B2A0`, `0072D5B0`. Scalar field reads. | Runtime G `06006219`, `0600621C`, `0600621D`. Invoke and unbox the enum, Single, and enum respectively. |
+
+**VERIFIED.** `TryGetValue` calls the lookup body `01D72C70`, which traverses entries using the dictionary's own mechanics and default enum comparison with lazy initialization. The inspected lookup reads entries. The method writes only the caller's out slot and returns false with a null reference on a miss. `SetSpellStats` is corroborating static evidence. SI-T021 calls only the getter and lookup. It caps indexed reads at 32 and repeats the same-key lookup as a consistency check. Live wrapper allocation, success, and startup costs remain **UNKNOWN**.
+
+## Evidence reproduction and compiled delta
+
+Use the preserved build-matched declarations and metadata together with the approved local PE and Capstone tooling documented in [Analysis toolchain](ANALYSIS_TOOLCHAIN.md). Decode the original Runtime method pointers through the module registration, inspect original method specs at `03FB1950` and the instantiation table at `03F59550`, and resolve the shared body via the generic registration, native pointer table `042A01A0` and index table `044474F0`. Decode original method-spec usage slots with `(u32 & 0x1fffffff) >> 1`. The original method definition table is at `04797F90`. Use PE metadata and IL bodies to verify the generated wrapper calls and signature, resolving closed generic parent TypeSpecs explicitly.
+
+**VERIFIED.** The review archive's `binding-delta.json` compares the accepted SI-T019-R01 binary (the preceding runtime binary, reused by SI-T020) with SI-T021. Counting closed generic parents, it finds 81 prior external member groups and 91 current groups. The ten additions are the two closed `List<SpellType>` methods, closed dictionary `TryGetValue`, four `PlayerStats` members, `SpellAttributes.Stats`, and the two stored-stat getters. There are zero removals, new assembly references or declared native imports. Historical 72-group counts used a filter that excluded generic TypeSpec parents.

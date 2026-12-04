@@ -6,13 +6,18 @@ using UnityCore::UnityEngine.SceneManagement;
 
 namespace SpellIntelligence;
 
+// This context is passed on the same Unity update and is never retained by a probe.
+internal readonly record struct DefenseOwnerContext(DefenseActorKey Key, GameplayPlayerIdentity Identity,
+    GameplayPlayer Actor, PlayerHealthContainer Health);
+
 internal static class UnityDefenseAcquisition
 {
     internal static DefenseDirect Read(RunManager run, int scene, ref DefenseScan identities, ref DefenseScan actors,
-        out GameplayPlayerIdentity? identity, out PlayerHealthContainer? health)
+        out GameplayPlayerIdentity? identity, out PlayerHealthContainer? health, out DefenseOwnerContext? context)
     {
         identity = null;
         health = null;
+        context = null;
         GameplayPlayerManager? manager = run.gameplayPlayerManager?.TryCast<GameplayPlayerManager>();
         if (manager is null || !manager)
             return new(DefenseReason.ManagerUnavailable);
@@ -45,8 +50,10 @@ internal static class UnityDefenseAcquisition
             owner, identity.NetworkObjectId, actor.NetworkObjectId, health.NetworkObjectId);
         if (key.Identity == 0 || key.Actor == 0 || key.Health == 0)
             return new(DefenseReason.InvalidIdentity);
-        return new(DefenseReason.None, key, health.CurrentHealth, health.MaxHealth,
+        var direct = new DefenseDirect(DefenseReason.None, key, health.CurrentHealth, health.MaxHealth,
             health.IsPlayerInvulnerable, (int)health.DepletionState);
+        context = new(key, identity, actor, health);
+        return direct;
     }
 
     internal static DefenseStatGate ReadStats(GameplayPlayerIdentity identity, PlayerHealthContainer health,
@@ -83,10 +90,10 @@ internal static class UnityDefenseAcquisition
         return gate;
     }
 
-    private static bool Owned(NetworkBehaviour? value)
+    internal static bool Owned(NetworkBehaviour? value)
         => value is not null && value && value.IsSpawned && value.IsOwner;
 
-    private static bool InScene(Component component, int handle)
+    internal static bool InScene(Component component, int handle)
     {
         GameObject? owner = component.gameObject;
         if (owner is null || !owner)
