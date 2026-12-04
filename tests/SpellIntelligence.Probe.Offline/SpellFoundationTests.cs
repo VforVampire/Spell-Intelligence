@@ -11,6 +11,7 @@ internal static class SpellFoundationTests
         RosterRejections();
         GeneralizedStats();
         PrimitiveCalculation();
+        PrimitiveSourceBoundaries();
         BoundedDiagnostics();
         Console.WriteLine("PASS: spell roster identity, availability, transitions, optional stored stats and bounded evidence.");
     }
@@ -211,6 +212,38 @@ internal static class SpellFoundationTests
             !PrimitiveSpellCalculation.TryCalculate(true, id, oversized, absent, out _),
             "incomplete, unresolved, out-of-domain and oversized input fail closed");
     }
+
+    private static void PrimitiveSourceBoundaries()
+    {
+        const int damage = 0;
+        var flat = new PrimitiveBaseStat(10, 1);
+        var empty = new PrimitiveStatSource(true, flat, []);
+        var unavailable = new PrimitiveStatSource(false, flat, []);
+        var absent = new PrimitiveStatSource(true, null, []);
+        Check(PrimitiveSpellCalculation.TryCalculate(true, damage, empty, absent, out float result) && result == 10 &&
+            !PrimitiveSpellCalculation.TryCalculate(true, damage, unavailable, absent, out _),
+            "a confirmed empty list supplies its base while an unreadable list supplies no result");
+
+        var spell = new PrimitiveModifier[32];
+        var character = new PrimitiveModifier[32];
+        Array.Fill(spell, new(damage, PrimitiveModifierKind.Static, 1));
+        Array.Fill(character, new(damage, PrimitiveModifierKind.MagicCircleBuff, 2));
+        Check(PrimitiveSpellCalculation.TryCalculate(true, damage, new(true, flat, spell), new(true, flat, character),
+            out result) && result == 106, "both sources accept their full limits without deduplicating equal scalars");
+
+        spell[^1] = new(damage, PrimitiveModifierKind.Override, 8);
+        character[0] = new(damage, PrimitiveModifierKind.Override, 6);
+        Check(PrimitiveSpellCalculation.TryCalculate(true, damage, new(true, flat, spell), new(true, flat, character),
+            out result) && result == 8, "the last spell modifier precedes the first character modifier");
+        character[^1] = new(damage, PrimitiveModifierKind.Static, float.PositiveInfinity);
+        Check(!PrimitiveSpellCalculation.TryCalculate(true, damage, new(true, flat, spell), new(true, flat, character),
+            out _), "a late non-finite value invalidates an otherwise resolved override");
+        Check(!PrimitiveSpellCalculation.TryCalculate(true, damage, new(true, null, spell), absent, out _),
+            "a missing stat cannot supply an orphaned modifier sequence");
+        Check(!PrimitiveSpellCalculation.TryCalculate(true, damage, empty, new(true, flat, new PrimitiveModifier[33]),
+            out _), "the character source also rejects a list above the per-source limit");
+    }
+
     private static void BoundedDiagnostics()
     {
         string root = "external";

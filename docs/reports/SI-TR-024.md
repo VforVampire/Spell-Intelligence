@@ -1,0 +1,55 @@
+# SI-TR-024 — Primitive modifier acquisition and conditional effective statistics
+
+Date 2026-12-04 (Europe/Istanbul)
+
+Status **BLOCKED for live modifier acquisition. Offline evidence ready for review.**
+
+The pinned build establishes both owned modifier sources, three exact field-backed primitive candidates, and distinct Starting and Hidden semantics. The exact `List<StatModifier>` Count and indexer resolution and a coherent two-source read remain unverified. No live modifier observation or effective-value publication was implemented. [Exact binding and classification evidence](../research/SPELL_MODIFIER_BINDINGS.md)
+
+## Baseline and prior evidence
+
+**VERIFIED.** HEAD is SI-T023-R01 documentation commit `c562445617f2a0e3b8203d9545d9f4faa22181e8`. Its parent is the accepted SI-T023 implementation `220825f773292994eda18015b7abb57f8624e0bc`. The initial working tree was clean. The local Steam app 2904000 manifest reported build 27031902. GameAssembly, global metadata and generated references match the hashes in the binding dossier. Runtime source and project files have zero changes. The accepted Stage A, generalized Stage B, offline `PrimitiveSpellCalculation`, clock, enemy catalog, defense and HUD remain present in the reproduced binary.
+
+**OBSERVED, historical.** The original SI-T023 steady fully attributed and HUD paint p95s were 0.3205 ms (rank 134/141) and 0.4148 ms (4,298 later paints). The accepted SI-T023-R01 repeat measured 0.0870 ms (rank 406/427) and 0.2075 ms (rank 12,585/13,247). Both repeat gates passed at 0.25 ms. The original failure remains in the record, with cross-session causality **UNKNOWN**. Runtime Stage B evidence remains scoped to Shotgun. [SI-T023 runtime review](SI-TR-023.md) · [SI-T023-R01 comparison and acceptance](SI-TR-023-R01.md)
+
+## Acquisition decision
+
+- **VERIFIED.** The existing local-owner context links the equipped spell key to its owned `SpellAttributes.Stats`. The selected `PlayerStats.characterStats` field yields the character source. Both paths lead from a matching exact `Stat` to its ordered modifier list. The native lookup calls a `SingleOrDefault<Stat>` specialization. The design still requires bounded proof of live uniqueness, verified absence, and same-context ownership before using the stat.
+- **VERIFIED.** The generated generic class initializer resolves Count and the indexed getter by token on the closed class. Canonical native reference bodies establish logical size and ordered reference reads. The pinned native registrations expose exact `List<StatModifier>` uses for mutation and the enumerator. The exact Count/indexer pair and reference conversion are **UNKNOWN** for live SI-T024 use. Native enumeration for `Stat.Dispose` proves a different path with virtual cleanup and cannot establish indexed safety.
+- **VERIFIED.** The three field-backed candidate classes are `StaticStatModifier`, `OverrideModifier` and `MagicCircleBuffStatModifier`. Their exact class, field token, wrapper body and owner application rules are documented. Starting and Hidden have no independent scalar implementation and have distinct native subtotal/display filtering. Other conditional receivers depend on health, motor, armor, artifact configuration or Frenzy state. Two inspected getters write cached game references on lazy branches. Live class membership, exact context and completeness remain **UNKNOWN**.
+- **DERIVED.** Stage C cannot establish completeness from counts, list pointers, marker presence or scalar equality. Unknown entries, nulls, unstable order, unresolved conditional state, duplicate stat IDs or unresolved repeated modifier references preclude an effective value. Fields may change without changing the list version. Complete empty and unavailable collections require separate outcomes.
+
+## Budget and calculation contract
+
+For a prospective Shotgun Damage sample, use the existing nominal 2 Hz Stage A/B path with its eight-slot roster and 32-entry selected spell-stat bound. Reuse the complete Stage B sweep for unique spell stat resolution only if its acquisition-local stable owner and exact stat identity can be proved. The incremental character-stat sweep would allow at most 32 further stat slots. A candidate would then inspect at most 32 modifier slots per collection and 64 total, rejecting oversized lists before indexing. The proposed combined cap is 128 stat or modifier slot reads per sample, including the existing Stage B scan and excluding the separately bounded eight roster slots. Count and identity metadata rechecks are additional operations and must be timed. Any repeated slot reads count against the relevant ceiling. This contract adds no current runtime work. The incremental stat sweep, modifier access and coherent scalar read remain gated. FireRate and Size remain out of scope until the same invariants and timing hold within the existing limits.
+
+**VERIFIED.** The standard native reducer combines spell modifiers before character modifiers. The first override in that order wins. A present spell stat supplies base and mode. A character-only stat supplies its own base and mode. Both sources confirmed absent with a valid owned spell key yield zero. The ordinary path accumulates projected Single inputs in Double, narrows once, then applies the Single arithmetic for mode 0 (PercentAdd), 1 (Flat) or 2 (PercentAddLogarithmic). The logarithmic exponent has bits `0x3F124925`. The unchanged offline model uses `MathF.Pow`. Last-bit native parity and native display or gameplay transforms remain **UNKNOWN**. The native reducers, virtual modifiers and gameplay actions were inspected offline without invocation. [Reducer call chains](../research/SPELL_EFFECTIVE_STATS.md) · [Accumulation evidence](../research/SPELL_MODIFIER_INPUTS.md)
+
+## Offline verification and artifacts
+
+**VERIFIED.** All eight accepted offline suites passed. The spell suite adds checks for a verified empty source versus an unreadable source, the full 32+32 ordered input, identical scalar values from separate modeled entries, precedence across the spell/character boundary, a late non-finite scalar after an override, orphaned modifiers and rejection of a 33-entry character list. Existing suites cover order-sensitive arithmetic, unsupported kinds, Stage A/B lifecycle and managed failure isolation, diagnostic gating, and all accepted providers and presentation. The pure test values do not carry native reference identity. Live exact-class, list consistency, Stage C lifecycle/failure isolation and disabled Stage C telemetry tests remain inapplicable until a live reader is approved and implemented.
+
+**VERIFIED.** Two fresh net6.0 Release builds used pinned SDK 10.0.400, the verified local feed, 176 verified interop references, three verified loader references and a PathMap from each external source root to `/_/build`. Both plugin builds and the offline test build completed with zero warnings or errors. `DOTNET_GENERATE_ASPNET_CERTIFICATE=false` preceded every SDK invocation. Artifacts are under the established non-synchronized bootstrap root, with local path and synchronization exclusions checked. The 30 portable PDB source SHA-256 records match repository sources. Both output pairs are byte-identical to each other and to accepted SI-T023.
+
+| Artifact | Verified identity |
+| --- | --- |
+| `SpellIntelligence.Probe.dll` | Version `0.13.0.0`, 206,848 bytes, SHA-256 `c4a2bb226c78ca0c26929d18df0eea2629ae14884b0b8579344734c16be3a0b3` |
+| `SpellIntelligence.Probe.pdb` | SHA-256 `2f22e7053fad40bf7b365da668fbf8dc771438a9c5c8a87b51ae1ebd899a6ef0` |
+| Primary artifact directory | `%LOCALAPPDATA%/SpellIntelligence/Bootstrap/SI-T005/SI-T024/build-a/output/bin/SpellIntelligence.Probe/release` |
+| Reproducibility copy | `%LOCALAPPDATA%/SpellIntelligence/Bootstrap/SI-T005/SI-T024/build-b/output/bin/SpellIntelligence.Probe/release` |
+| Deployment inventory | Historical SI-T023 inventory, all 230 entries byte-for-byte unchanged, SHA-256 `1ce36df0410c23daaba810226643c69fc00c0e61123f99e0885116d33dde655f`, supplied for traceability |
+
+The review ZIP contains the test-only Git patch, all 40 source/project files, the task, report, binding matrix and decision register, and the binding delta, build evidence and inventory. The focused patch applies against `c562445617f2a0e3b8203d9545d9f4faa22181e8`. The identical DLL hashes establish zero binding delta across the accepted 92 external member groups. The archive manifest records paths, byte lengths and SHA-256 values. No proprietary references or raw logs are included.
+
+## Next evidence gate
+
+First resolve the exact generated `List<StatModifier>` Count/indexer methods and their returned-reference path on the pinned build, along with a bounded stability mechanism for both stat and modifier sources. Any unresolved generic accessor remains excluded from invocation. After this gate and source review, propose one separately authorized ordinary solo mission with Campanelli / Phantom Blades (Shotgun), capturing Damage through natural upgrades and run exit. Start with primitive-only completeness diagnostics and compare stored inputs, a separately calculated value when complete, and the contemporaneous native spell panel as distinct evidence. Record timestamps, acquisition cadence, owner/revision, upgrade or active-buff context, and unsupported or incomplete cases. Native display correspondence needs its own transformation evidence. A natural session may leave particular classes or states unobserved.
+
+Measure Stage A, Stage B, modifier reads, pure calculation, diagnostic publication and fully attributed totals separately. Keep the 0.25 ms steady fully attributed p95 gate, preserve the established nearest-rank subset policy, and report first-use cost, allocation and shared-owner attribution separately. No SI-T024 runtime costs were measured. The startup investigation stays deferred to Phase 7. SI-T024 ends uncommitted at the live acquisition blocker.
+## SI-AR-024 offline research acceptance
+
+On 2026-12-04 management accepted SI-T024 at **96/100** for offline discovery and verification on Steam build 27031902. This acceptance supplements the historical review above. The reviewed ZIP remains preserved with SHA-256 `2cb826b85aec38e0d2ccbab771cc45421e25bda78704f4a8f245718f711a380f`.
+
+**VERIFIED by management archive inspection.** CRC integrity, 49 safe unique paths, all 48 manifest entries and all 30 reported PDB source hashes matched. The patch applied against SI-T023 review sources and reproduced all 40 source and project files. Only `SpellFoundationTests.cs` changed within that scope. The 230-entry deployment inventory was byte-identical and the reported DLL and PDB hashes matched accepted SI-T023. Management reviewed the primitive boundary tests and documented binding evidence. Independent disassembly, binary inspection and test execution were outside that review.
+
+**BLOCKED.** Live modifier acquisition and Stage C remain blocked. Exact closed `List<StatModifier>` Count/indexer resolution, returned-reference conversion and coherent two-source acquisition remain UNKNOWN.
