@@ -1,0 +1,50 @@
+{
+  "steam_build": 27031902,
+  "archive_sha256": "e5b11aecf9a5d94b8b3e689269d3b5da7dee581d39479f104de934c73c4426d6",
+  "roster_overwritten": 0,
+  "work_overwritten": 0,
+  "ownership": {
+    "evidence": "OBSERVED",
+    "meaning": "Retained slot samples of an owned infusion. Counts are neither casts nor unique spells.",
+    "complete_samples": 423,
+    "incomplete_samples": 0,
+    "unmatched_roster_ticks": 0,
+    "observed_owner_revision_contexts": 1,
+    "owned": [
+      {
+        "spell_type": 5,
+        "owned_element": {
+          "id": 0,
+          "name": "None",
+          "cores": [],
+          "evidence": "VERIFIED"
+        },
+        "slot_samples": 282
+      },
+      {
+        "spell_type": 5,
+        "owned_element": {
+          "id": 1,
+          "name": "Fire",
+          "cores": [
+            "Fire"
+          ],
+          "evidence": "VERIFIED"
+        },
+        "slot_samples": 141
+      }
+    ]
+  },
+  "native_panel": {
+    "sha256": "f9990c2d9b4727e78941fe9c35488b4915f23b01bfaad1b0bec9547a30cc4835",
+    "displayed_clock": "02:47",
+    "level": 8,
+    "spell": "Phantom Blades",
+    "damage": "693",
+    "cast_speed_per_second": "0.66",
+    "size": "1.17",
+    "evidence": "OBSERVED",
+    "source": "reviewer transcription of the native panel",
+    "meaning": "Displayed values at the observed panel. No row-level roster join or effective gameplay claim."
+  }
+}

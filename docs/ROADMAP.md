@@ -64,4 +64,6 @@ SI-AR-008 accepted [offline enemy discovery](reports/SI-TR-008.md) at 97/100. It
 
 ## Phase 4 discovery
 
+[Development protocol v2.0](DEVELOPMENT_PROTOCOL.md) consolidates compatible functional and validation work. [SI-T024-R03](reports/SI-TR-024-R03.md) prioritizes observed native spell-panel values and owned-infusion identity. Automatic effective-stat acquisition remains gated.
+
 [SI-T020](reports/SI-TR-020.md) was accepted at 97/100 for offline discovery. The build-matched spell dossier separates equipped ownership, active instances, dynamic stat calculations and cast payloads. [SI-AR-021](reports/SI-TR-021.md#si-ar-021-management-acceptance) accepted the Spell Foundation implementation and observed Stage A runtime at 95/100. Successful Stage B reads and performance with the full workload remain open, along with element coefficients, effective-stat polling, actual spell damage attribution and upgrade simulation.
