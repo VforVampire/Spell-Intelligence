@@ -1,0 +1,937 @@
+
+RVA 02867878 
+02867878 mov rcx, qword ptr [rip + 0x26017b1]
+0286787F call 0x1805aa2d0
+02867884 xor edx, edx
+02867886 mov rcx, rax
+02867889 mov rdi, rax
+0286788C call 0x18067b260 ; AnalyticsEvent..ctor/MatchmakingEndedEvent..ctor/ObjectiveCompletedEvent..ctor
+02867891 test rdi, rdi
+02867894 je 0x182867ddf
+0286789A mov ecx, dword ptr [rbx + 0x20]
+0286789D mov dword ptr [rdi + 0x10], ecx
+028678A0 mov ecx, dword ptr [rbx + 0x24]
+028678A3 mov dword ptr [rdi + 0x14], ecx
+028678A6 mov rcx, qword ptr [rip + 0x26068a3]
+028678AD mov rax, qword ptr [rcx + 0x20]
+028678B1 test byte ptr [rax + 0x135], 1
+028678B8 jne 0x1828678c2
+028678BA mov rcx, rax
+028678BD call 0x1805b2fb0
+028678C2 mov rax, qword ptr [rax + 0xc0]
+028678C9 mov rax, qword ptr [rax + 0x10]
+028678CD test byte ptr [rax + 0x135], 1
+028678D4 jne 0x1828678de
+028678D6 mov rcx, rax
+028678D9 call 0x1805b2fb0
+028678DE mov rax, qword ptr [rax + 0xb8]
+028678E5 mov rcx, qword ptr [rax]
+028678E8 test rcx, rcx
+028678EB je 0x182867ddf
+028678F1 xor r8d, r8d
+028678F4 mov rdx, rdi
+028678F7 call 0x182626510 ; ImprovementsManager.AddStatModifier
+028678FC xor edx, edx
+028678FE mov word ptr [rsi + 0x194], 0
+02867907 mov rcx, rsi
+0286790A call 0x18321eeb0
+0286790F test rax, rax
+02867912 je 0x182867ddf
+02867918 xor edx, edx
+0286791A mov rcx, rax
+0286791D call 0x183229e70
+02867922 xor r8d, r8d
+02867925 mov rdx, rax
+02867928 mov rcx, rsi
+0286792B call 0x18286ac50 ; StoreManager.SetChoiceCompletedOnServerRpc
+02867930 jmp 0x182867c1e
+02867935 cmp byte ptr [rip + 0x2979b89], 0
+0286793C jne 0x182867951
+0286793E lea rcx, [rip + 0x260680b]
+02867945 call 0x1805aa070
+0286794A mov byte ptr [rip + 0x2979b74], 1
+02867951 mov rax, qword ptr [rip + 0x26067f8]
+02867958 mov rax, qword ptr [rax + 0x20]
+0286795C test byte ptr [rax + 0x135], 1
+02867963 jne 0x18286796d
+02867965 mov rcx, rax
+02867968 call 0x1805b2fb0
+0286796D mov rax, qword ptr [rax + 0xc0]
+02867974 mov rax, qword ptr [rax + 0x10]
+02867978 test byte ptr [rax + 0x135], 1
+0286797F jne 0x182867989
+02867981 mov rcx, rax
+02867984 call 0x1805b2fb0
+02867989 mov rcx, qword ptr [rbx + 0x20]
+0286798D test rcx, rcx
+02867990 je 0x182867ddf
+02867996 mov rdx, qword ptr [rcx + 0x30]
+0286799A test rdx, rdx
+0286799D je 0x182867ddf
+
+RVA 02626510 ImprovementsManager.AddStatModifier
+02626510 mov qword ptr [rsp + 8], rbx
+02626515 mov qword ptr [rsp + 0x10], rsi
+0262651F cmp byte ptr [rip + 0x2bb9846], 0
+02626535 call 0x1805aa070
+02626541 call 0x1805aa070
+0262654D call 0x1805aa070
+02626552 mov byte ptr [rip + 0x2bb9813], 1
+02626560 call 0x1805aa2d0
+02626572 call 0x1811709a0
+02626587 inc dword ptr [rdi + 0x1c]
+026265B5 call 0x181249970
+026265BA jmp 0x1826265e0
+026265BF mov dword ptr [rdi + 0x18], eax
+026265CB mov qword ptr [rcx + rdx*8 + 0x20], rbx
+026265DB call 0x1805a91f0
+026265E0 cmp byte ptr [rip + 0x2bb9786], 0
+026265F0 call 0x1805aa070
+026265FC call 0x1805aa070
+02626608 call 0x1805aa070
+02626614 call 0x1805aa070
+02626619 mov byte ptr [rip + 0x2bb974d], 1
+02626627 call 0x1805aa2d0
+0262663E call 0x18212cee0
+02626655 call 0x180f70850
+02626676 movsd qword ptr [rsp + 0x50], xmm1
+0262667C call 0x180f35c50
+02626686 call 0x182629230 ; ImprovementsManager.get_LocalClientId
+026266A6 jmp 0x182626bc0 ; ImprovementsManager.SendCharacterStatModifiersRpc
+026266AB call 0x1805aa320
+
+RVA 026F75A0 PlayerStats.AddCharacterStatModifier
+026F75A0 mov qword ptr [rsp + 8], rbx
+026F75A5 mov qword ptr [rsp + 0x10], rsi
+026F75AF cmp byte ptr [rip + 0x2ae90d3], 0
+026F75C5 call 0x1805aa070
+026F75D1 call 0x1805aa070
+026F75DD call 0x1805aa070
+026F75E2 mov byte ptr [rip + 0x2ae90a0], 1
+026F760D call rax
+026F7617 call 0x182708b80 ; StatExtensions.SingleOrDefault
+026F7628 cmp byte ptr [rip + 0x2ae9098], 0
+026F7638 call 0x1805aa070
+026F763D mov byte ptr [rip + 0x2ae9083], 1
+026F7658 inc dword ptr [rcx + 0x1c]
+026F7684 call 0x181249970
+026F7689 jmp 0x1826f76b4
+026F768F mov dword ptr [rcx + 0x18], eax
+026F76A3 mov qword ptr [rdx + r8*8 + 0x20], rbx
+026F76AF call 0x1805a91f0
+026F76CA call qword ptr [rax + 0x18]
+026F76CD cmp byte ptr [rdi + 0x25], 0
+026F76DA cmp dword ptr [rax + 0xe4], 0
+026F76E6 call 0x1805aa3c0
+026F7714 call rax
+026F771F call 0x1805aa2d0
+026F772F call 0x1829584d0 ; BossDefeatedEventArgs..ctor/DecoyAttractedEnemiesChangedEventArgs..ctor/FistAttackHitEventArgs..ctor
+026F7746 call 0x180fd6b70
+026F775B call 0x1805aa320
+
+RVA 026F8C90 PlayerStats.GetCharacterValue
+026F8C90 sub rsp, 0x28
+026F8C94 mov rcx, qword ptr [rcx + 0xc0]
+026F8C9B xor r8d, r8d
+026F8C9E call 0x182708b80 ; StatExtensions.SingleOrDefault
+026F8CA3 test rax, rax
+026F8CA6 jne 0x1826f8cb0
+026F8CA8 xorps xmm0, xmm0
+026F8CAB add rsp, 0x28
+026F8CAF ret 
+026F8CB0 mov r8d, dword ptr [rax + 0x24]
+026F8CB4 xor r9d, r9d
+026F8CB7 mov rdx, qword ptr [rax + 0x18]
+026F8CBB movss xmm0, dword ptr [rax + 0x20]
+026F8CC0 add rsp, 0x28
+026F8CC4 jmp 0x182708940 ; StatCalculator.Calculate
+
+RVA 02708940 StatCalculator.Calculate
+02708940 mov qword ptr [rsp + 0x10], rbp
+02708945 mov qword ptr [rsp + 0x18], rsi
+0270894F cmp byte ptr [rip + 0x2ad7d80], 0
+0270896D call 0x1805aa070
+02708979 call 0x1805aa070
+02708985 call 0x1805aa070
+02708991 call 0x1805aa070
+0270899D call 0x1805aa070
+027089A9 call 0x1805aa070
+027089B5 call 0x1805aa070
+027089BA mov byte ptr [rip + 0x2ad7d15], 1
+027089C8 cmp dword ptr [rcx + 0xe4], 0
+027089D1 call 0x1805aa3c0
+027089E4 mov qword ptr [rsp + 0x50], rbx
+027089F2 cmp dword ptr [rcx + 0xe4], edi
+027089FA call 0x1805aa3c0
+02708A17 call 0x1805aa2d0
+02708A2F call 0x181550de0
+02708A45 mov qword ptr [rcx + 8], rdi
+02708A5B call 0x1805a91f0
+02708A6D call 0x180f6dff0
+02708A85 cmp dword ptr [rcx + 0xe4], eax
+02708A8D call 0x1805aa3c0
+02708AA9 cmp dword ptr [rcx + 0xe4], edi
+02708AB1 call 0x1805aa3c0
+02708ACE call 0x1805aa2d0
+02708AE6 call 0x1821831a0
+02708AFC mov qword ptr [rcx + 0x10], rdi
+02708B12 call 0x1805a91f0
+02708B24 call 0x180f71db0
+02708B2C mov qword ptr [rsp + 0x20], 0
+02708B3D call 0x182708820 ; StatCalculationTypeExtensions.Calculate
+02708B42 jmp 0x182708b57
+02708B55 call rax
+
+RVA 02708820 StatCalculationTypeExtensions.Calculate
+02708820 sub rsp, 0x38
+02708824 movaps xmmword ptr [rsp + 0x20], xmm6
+02708829 movaps xmm6, xmm1
+0270882C addss xmm2, xmm3
+02708830 mov edx, ecx
+02708832 test ecx, ecx
+02708834 je 0x182708885
+02708836 sub edx, 1
+02708839 je 0x182708874
+0270883B cmp edx, 1
+0270883E jne 0x1827088a6
+02708840 divss xmm2, dword ptr [rip + 0x15b05a8]
+02708848 movss xmm1, dword ptr [rip + 0x17068e0]
+02708850 addss xmm2, dword ptr [rip + 0x15b0340]
+02708858 movaps xmm0, xmm2
+0270885B call 0x180642940
+02708860 movaps xmm2, xmm0
+02708863 mulss xmm2, xmm6
+02708867 movaps xmm0, xmm2
+0270886A movaps xmm6, xmmword ptr [rsp + 0x20]
+0270886F add rsp, 0x38
+02708873 ret 
+02708874 addss xmm2, xmm6
+02708878 movaps xmm0, xmm2
+0270887B movaps xmm6, xmmword ptr [rsp + 0x20]
+02708880 add rsp, 0x38
+02708884 ret 
+02708885 divss xmm2, dword ptr [rip + 0x15b0563]
+0270888D addss xmm2, dword ptr [rip + 0x15b0303]
+02708895 mulss xmm2, xmm6
+02708899 movaps xmm6, xmmword ptr [rsp + 0x20]
+0270889E movaps xmm0, xmm2
+027088A1 add rsp, 0x38
+027088A5 ret 
+027088A6 mov qword ptr [rsp + 0x48], rbx
+027088AB mov qword ptr [rsp + 0x30], rdi
+027088B0 mov dword ptr [rsp + 0x40], ecx
+027088B4 lea rcx, [rip + 0x275fd9d]
+027088BB call 0x1805aa090
+027088C0 mov rcx, rax
+027088C3 lea rdx, [rsp + 0x40]
+027088C8 call 0x1805a91d0
+027088CD lea rcx, [rip + 0x2795634]
+027088D4 mov rbx, rax
+027088D7 call 0x1805aa090
+027088DC mov rcx, rax
+027088DF xor r8d, r8d
+027088E2 mov rdx, rbx
+027088E5 call 0x1821dfda0
+027088EA lea rcx, [rip + 0x27896d7]
+027088F1 mov rbx, rax
+027088F4 call 0x1805aa090
+027088F9 mov rcx, rax
+027088FC call 0x1805aa2d0
+02708901 xor r8d, r8d
+02708904 mov rdx, rbx
+02708907 mov rcx, rax
+0270890A mov rdi, rax
+0270890D call 0x182396dc0
+02708912 lea rcx, [rip + 0x27a345f]
+02708919 call 0x1805aa090
+0270891E mov rdx, rax
+02708921 mov rcx, rdi
+02708924 call 0x1805aa2e0
+02708929 mov rdi, qword ptr [rsp + 0x30]
+0270892E mov rbx, qword ptr [rsp + 0x48]
+
+RVA 028BCDC0 SpellStatDetailsPanel.SetStats
+028BCDC0 mov qword ptr [rsp + 8], rbx
+028BCDC5 mov qword ptr [rsp + 0x10], rsi
+028BCDCA mov qword ptr [rsp + 0x18], rdi
+028BCDE7 cmp byte ptr [rip + 0x2924a34], 0
+028BCDF7 call 0x1805aa070
+028BCE03 call 0x1805aa070
+028BCE0F call 0x1805aa070
+028BCE1B call 0x1805aa070
+028BCE27 call 0x1805aa070
+028BCE33 call 0x1805aa070
+028BCE3F call 0x1805aa070
+028BCE4B call 0x1805aa070
+028BCE50 mov byte ptr [rip + 0x29249cb], 1
+028BCE70 call 0x181168940
+028BCE85 movsd qword ptr [rsp + 0x50], xmm1
+028BCE8B mov qword ptr [rsp + 0x28], 0
+028BCE99 mov qword ptr [rsp + 0x30], rbx
+028BCEAD call 0x181f24ec0
+028BCEC1 call 0x1805aa2d0
+028BCECE call 0x180699ff0 ; MatchmakingTelemetry.Log/<StartCollectingDataSequence>d__10.System.IDisposable.Dispose/FmodMusicEventPlayer.Log
+028BCEE1 mov qword ptr [rdi + 0x10], rdx
+028BCEE9 call 0x1805a91f0
+028BCEF5 call 0x1805aa2d0
+028BCF0D call 0x181550de0
+028BCF1F call 0x180c35040
+028BCF3C jmp 0x1828bcf6b
+028BCF6D call 0x183877b60
+028BCF85 call 0x18387d480
+028BCFAE call 0x1828a9b40 ; BaseSpellStatEntry.SetStatValue
+028BCFB3 jmp 0x1828bcea1
+028BCFCC jmp 0x1828bcf68
+028BCFD8 call 0x180699ff0 ; MatchmakingTelemetry.Log/<StartCollectingDataSequence>d__10.System.IDisposable.Dispose/FmodMusicEventPlayer.Log
+028BCFDD jmp 0x1828bcffa
+028BCFEB call 0x180699ff0 ; MatchmakingTelemetry.Log/<StartCollectingDataSequence>d__10.System.IDisposable.Dispose/FmodMusicEventPlayer.Log
+028BD01A call 0x1805aa320
+028BD020 call 0x1805aa320
+028BD025 call 0x1805aa320
+028BD02A call 0x1805aa320
+028BD02F call 0x1805aa320
+028BD034 call 0x1805aa320
+028BD03A call 0x1805aa3b0
+
+RVA 028A9B40 BaseSpellStatEntry.SetStatValue
+028A9B46 cmp dword ptr [rcx + 0x20], 4
+028A9B74 cmp byte ptr [rip + 0x2937c87], 0
+028A9B84 call 0x1805aa070
+028A9B89 mov byte ptr [rip + 0x2937c72], 1
+028A9BA0 movss dword ptr [rsp + 0x40], xmm6
+028A9BA6 call 0x1805a91d0
+028A9BB8 call 0x1821dfda0
+028A9BC6 jmp 0x1828a9d56
+028A9BCB cmp byte ptr [rip + 0x2937c31], 0
+028A9BDB call 0x1805aa070
+028A9BE0 mov byte ptr [rip + 0x2937c1c], 1
+028A9BF7 movss dword ptr [rsp + 0x40], xmm6
+028A9BFD call 0x1805a91d0
+028A9C0F call 0x1821dfda0
+028A9C1D jmp 0x1828a9d56
+028A9C22 cmp byte ptr [rip + 0x2937bd8], 0
+028A9C32 call 0x1805aa070
+028A9C37 mov byte ptr [rip + 0x2937bc3], 1
+028A9C56 call 0x180643fd4
+028A9C82 jmp 0x1828a9cd4
+028A9C8F call 0x180646c48
+028A9C94 jmp 0x1828a9cd4
+028A9C96 call 0x180643fd4
+028A9CC2 jmp 0x1828a9cd4
+028A9CCF call 0x180647b18
+028A9CE0 movss dword ptr [rsp + 0x40], xmm0
+028A9CE6 call 0x1805a91d0
+028A9CF8 call 0x1821dfda0
+028A9D06 jmp 0x1828a9d56
+028A9D08 cmp byte ptr [rip + 0x2937af1], 0
+028A9D18 call 0x1805aa070
+028A9D1D mov byte ptr [rip + 0x2937adc], 1
+028A9D34 movss dword ptr [rsp + 0x40], xmm6
+028A9D3A call 0x1805a91d0
+028A9D4C call 0x1821dfda0
+028A9D66 call qword ptr [r9 + 0x558]
+028A9D78 call 0x1805aa320
+
+RVA 028BEC30 StatButtonsPanel.OnSpellClicked
+028BEC30 mov qword ptr [rsp + 8], rbx
+028BEC35 mov qword ptr [rsp + 0x10], rsi
+028BEC3F cmp byte ptr [rip + 0x2922bee], 0
+028BEC55 call 0x1805aa070
+028BEC5A mov byte ptr [rip + 0x2922bd3], 1
+028BEC68 call 0x1805aa2d0
+028BEC75 call 0x180699ff0 ; MatchmakingTelemetry.Log/<StartCollectingDataSequence>d__10.System.IDisposable.Dispose/FmodMusicEventPlayer.Log
+028BEC7E mov dword ptr [rbx + 0x10], 0
+028BEC88 mov qword ptr [rbx + 0x20], rdi
+028BEC8C call 0x1805a91f0
+028BEC94 mov dword ptr [rbx + 0x28], 0
+028BECA1 call 0x18387fd90
+028BECB1 call 0x183877b60
+028BECC2 call 0x1828bf0f0 ; StatButtonsPanel.SetActivePanel
+028BECEE jmp 0x1828bd2b0 ; SpellStatDetailsPanel.Show
+028BECF3 call 0x1805aa320
+
+RVA 026911C0 UpgradeDetailsUI.GetCurrentStatValue
+026911C0 mov qword ptr [rsp + 8], rbx
+026911C5 mov qword ptr [rsp + 0x10], rbp
+026911CA mov qword ptr [rsp + 0x18], rsi
+026911D4 cmp byte ptr [rip + 0x2b4ef7b], 0
+026911EC call 0x1805aa070
+026911F8 call 0x1805aa070
+02691204 call 0x1805aa070
+02691210 call 0x1805aa070
+0269121C call 0x1805aa070
+02691228 call 0x1805aa070
+02691234 call 0x1805aa070
+02691240 call 0x1805aa070
+0269124C call 0x1805aa070
+02691258 call 0x1805aa070
+0269125D mov byte ptr [rip + 0x2b4eef2], 1
+0269126B call 0x1805aa2d0
+02691278 call 0x180699ff0 ; MatchmakingTelemetry.Log/<StartCollectingDataSequence>d__10.System.IDisposable.Dispose/FmodMusicEventPlayer.Log
+0269128A mov qword ptr [rsi + 0x10], rbx
+02691291 call 0x1805a91f0
+026912A0 call 0x180c2a420
+026912B1 call 0x180c35d00
+026912C0 call 0x1805aa2d0
+026912D8 call 0x181550de0
+026912EA call 0x180c3b930
+026912F9 cmp dword ptr [rax + 0xe4], 0
+02691305 call 0x1805aa3c0
+02691321 cmp dword ptr [rax + 0xe4], edi
+0269132C call 0x1805aa3c0
+02691349 call 0x1805aa2d0
+02691361 call 0x1821831a0
+02691377 mov qword ptr [rcx + 0x10], rdi
+0269138D call 0x1805a91f0
+026913B3 jmp 0x180c35880
+026913B8 call 0x1805aa320
+
+RVA 02852410 CharacterImprovementItem.CanStillOffer
+02852410 mov qword ptr [rsp + 8], rbx
+02852415 push rdi
+02852416 sub rsp, 0x20
+0285241A cmp byte ptr [rip + 0x298f05f], 0
+02852421 mov rdi, rdx
+02852424 mov rbx, rcx
+02852427 jne 0x18285243c
+02852429 lea rcx, [rip + 0x25e9370]
+02852430 call 0x1805aa070
+02852435 mov byte ptr [rip + 0x298f044], 1
+0285243C movss xmm0, dword ptr [rbx + 0x38]
+02852441 ucomiss xmm0, dword ptr [rip + 0x1466778]
+02852448 jp 0x182852459
+0285244A jne 0x182852459
+0285244C mov al, 1
+0285244E mov rbx, qword ptr [rsp + 0x30]
+02852453 add rsp, 0x20
+02852457 pop rdi
+02852458 ret 
+02852459 test rdi, rdi
+0285245C je 0x182852489
+0285245E mov r9d, dword ptr [rbx + 0x20]
+02852462 xor ecx, ecx
+02852464 mov rdx, qword ptr [rip + 0x25e9335]
+0285246B mov r8, rdi
+0285246E call 0x1800046a0
+02852473 movss xmm1, dword ptr [rbx + 0x38]
+02852478 mov rbx, qword ptr [rsp + 0x30]
+0285247D comiss xmm1, xmm0
+02852480 seta al
+02852483 add rsp, 0x20
+02852487 pop rdi
+02852488 ret 
+02852489 call 0x1805aa320
+
+RVA 02851A30 CharacterImprovementCard.SetDescription
+02851A30 mov qword ptr [rsp + 8], rbx
+02851A35 movss dword ptr [rsp + 0x20], xmm3
+02851A3B push rdi
+02851A3C sub rsp, 0x20
+02851A40 mov rbx, rcx
+02851A43 mov edi, r8d
+02851A46 mov rcx, qword ptr [rcx + 0x108]
+02851A4D test rcx, rcx
+02851A50 je 0x182851ade
+02851A56 xor r8d, r8d
+02851A59 call 0x1830a42f0
+02851A5E mov rcx, qword ptr [rbx + 0xf8]
+02851A65 test rcx, rcx
+02851A68 je 0x182851ade
+02851A6A mov edx, dword ptr [rbx + 0x138]
+02851A70 xor r8d, r8d
+02851A73 call 0x18287b7b0 ; ThemeResource.GetRarityHexadecimal
+02851A78 lea rcx, [rbx + 0xd8]
+02851A7F mov qword ptr [rbx + 0xd8], rax
+02851A86 mov rdx, rax
+02851A89 call 0x1805a91f0
+02851A8E xor r8d, r8d
+02851A91 mov edx, edi
+02851A93 mov rcx, rbx
+02851A96 call 0x182860a40 ; StoreCard.GetLocalizedStatName
+02851A9B lea rcx, [rbx + 0xe0]
+02851AA2 mov qword ptr [rbx + 0xe0], rax
+02851AA9 mov rdx, rax
+02851AAC call 0x1805a91f0
+02851AB1 xor edx, edx
+02851AB3 lea rcx, [rsp + 0x48]
+02851AB8 call 0x1823b3250
+02851ABD lea rcx, [rbx + 0xe8]
+02851AC4 mov qword ptr [rbx + 0xe8], rax
+02851ACB mov rdx, rax
+02851ACE call 0x1805a91f0
+02851AD3 mov rbx, qword ptr [rsp + 0x30]
+02851AD8 add rsp, 0x20
+02851ADC pop rdi
+02851ADD ret 
+02851ADE call 0x1805aa320
+
+RVA 028BEC30 StatButtonsPanel.OnSpellClicked
+028BEC30 mov qword ptr [rsp + 8], rbx
+028BEC35 mov qword ptr [rsp + 0x10], rsi
+028BEC3A push rdi
+028BEC3B sub rsp, 0x20
+028BEC3F cmp byte ptr [rip + 0x2922bee], 0
+028BEC46 mov rsi, rdx
+028BEC49 mov rdi, rcx
+028BEC4C jne 0x1828bec61
+028BEC4E lea rcx, [rip + 0x2606d7b]
+028BEC55 call 0x1805aa070
+028BEC5A mov byte ptr [rip + 0x2922bd3], 1
+028BEC61 mov rcx, qword ptr [rip + 0x2606d68]
+028BEC68 call 0x1805aa2d0
+028BEC6D xor edx, edx
+028BEC6F mov rcx, rax
+028BEC72 mov rbx, rax
+028BEC75 call 0x180699ff0 ; MatchmakingTelemetry.Log/<StartCollectingDataSequence>d__10.System.IDisposable.Dispose/FmodMusicEventPlayer.Log
+028BEC7A lea rcx, [rbx + 0x20]
+028BEC7E mov dword ptr [rbx + 0x10], 0
+028BEC85 mov rdx, rdi
+028BEC88 mov qword ptr [rbx + 0x20], rdi
+028BEC8C call 0x1805a91f0
+028BEC91 xor r8d, r8d
+028BEC94 mov dword ptr [rbx + 0x28], 0
+028BEC9B mov rdx, rbx
+028BEC9E mov rcx, rdi
+028BECA1 call 0x18387fd90
+028BECA6 mov rcx, qword ptr [rdi + 0x68]
+028BECAA test rcx, rcx
+028BECAD je 0x1828becf3
+028BECAF xor edx, edx
+028BECB1 call 0x183877b60
+028BECB6 xor r9d, r9d
+028BECB9 mov r8, rax
+028BECBC mov rdx, rsi
+028BECBF mov rcx, rdi
+028BECC2 call 0x1828bf0f0 ; StatButtonsPanel.SetActivePanel
+028BECC7 test rsi, rsi
+028BECCA je 0x1828becf3
+028BECCC mov rcx, qword ptr [rdi + 0x68]
+028BECD0 test rcx, rcx
+028BECD3 je 0x1828becf3
+028BECD5 mov rdx, qword ptr [rsi + 0x88]
+028BECDC xor r8d, r8d
+028BECDF mov rbx, qword ptr [rsp + 0x30]
+028BECE4 mov rsi, qword ptr [rsp + 0x38]
+028BECE9 add rsp, 0x20
+028BECED pop rdi
+028BECEE jmp 0x1828bd2b0 ; SpellStatDetailsPanel.Show
+028BECF3 call 0x1805aa320
+
+RVA 028C0160 <FetchAndSetStats>d__29.MoveNext
+028C0160 mov qword ptr [rsp + 0x10], rbx
+028C0165 mov qword ptr [rsp + 0x20], rsi
+028C016A mov qword ptr [rsp + 8], rcx
+028C016F push rdi
+028C0170 push r12
+028C0172 push r13
+028C0174 push r14
+028C0176 push r15
+028C0178 sub rsp, 0x40
+028C017C mov r14, rcx
+028C017F cmp byte ptr [rip + 0x29216b0], 0
+028C0186 jne 0x1828c0207
+028C0188 lea rcx, [rip + 0x2615051]
+028C018F call 0x1805aa070
+028C0194 lea rcx, [rip + 0x257982d]
+028C019B call 0x1805aa070
+028C01A0 lea rcx, [rip + 0x257eb21]
+028C01A7 call 0x1805aa070
+028C01AC lea rcx, [rip + 0x258079d]
+028C01B3 call 0x1805aa070
+028C01B8 lea rcx, [rip + 0x2597ae1]
+028C01BF call 0x1805aa070
+028C01C4 lea rcx, [rip + 0x25979dd]
+028C01CB call 0x1805aa070
+028C01D0 lea rcx, [rip + 0x25a26f9]
+028C01D7 call 0x1805aa070
+028C01DC lea rcx, [rip + 0x259cf15]
+028C01E3 call 0x1805aa070
+028C01E8 lea rcx, [rip + 0x259d009]
+028C01EF call 0x1805aa070
+028C01F4 lea rcx, [rip + 0x25a745d]
+028C01FB call 0x1805aa070
+028C0200 mov byte ptr [rip + 0x292162f], 1
+028C0207 xor ebx, ebx
+028C0209 mov qword ptr [rsp + 0x80], rbx
+028C0211 mov dword ptr [rsp + 0x38], ebx
+028C0215 mov eax, dword ptr [r14]
+028C0218 mov r13, qword ptr [r14 + 0x20]
+028C021C test eax, eax
+028C021E jne 0x1828c023e
+028C0220 mov rax, qword ptr [r14 + 0x28]
+028C0224 mov qword ptr [rsp + 0x80], rax
+028C022C xor eax, eax
+028C022E mov qword ptr [r14 + 0x28], rax
+028C0232 mov dword ptr [r14], 0xffffffff
+028C0239 jmp 0x1828c02f1
+028C023E test r13, r13
+028C0241 je 0x1828c06fd
+028C0247 mov rdi, qword ptr [r13 + 0xb8]
+028C024E test rdi, rdi
+028C0251 je 0x1828c06f8
+028C0257 mov r9, qword ptr [rip + 0x25806f2]
+028C025E mov r10, qword ptr [rdi]
+028C0261 movzx ecx, bx
+028C0264 movzx edx, word ptr [r10 + 0x12e]
+028C026C cmp bx, dx
+028C026F jae 0x1828c0298
+028C0271 mov r8, qword ptr [r10 + 0xb0]
+028C0278 nop dword ptr [rax + rax]
+028C0280 movzx eax, cx
+028C0283 add rax, rax
+028C0286 cmp qword ptr [r8 + rax*8], r9
+028C028A je 0x1828c037c
+028C0290 inc cx
+028C0293 cmp cx, dx
+028C0296 jb 0x1828c0280
+028C0298 xor r8d, r8d
+028C029B mov rdx, r9
+028C029E mov rcx, rdi
+028C02A1 call 0x1805b28b0
+028C02A6 mov rdx, rax
+028C02A9 mov rax, qword ptr [rdx]
+028C02AC mov rdx, qword ptr [rdx + 8]
+028C02B0 mov rcx, rdi
+028C02B3 call rax
+028C02B5 test rax, rax
+028C02B8 je 0x1828c06f3
+028C02BE mov rdx, qword ptr [rip + 0x25a7393]
+028C02C5 mov rcx, rax
+028C02C8 call 0x181778b90
+028C02CD mov qword ptr [rsp + 0x80], rax
+028C02D5 mov rdx, qword ptr [rip + 0x259cf1c]
+028C02DC lea rcx, [rsp + 0x80]
+028C02E4 call 0x1817f2fd0
+028C02E9 test al, al
+028C02EB je 0x1828c0604
+028C02F1 mov rdx, qword ptr [rip + 0x259ce00]
+028C02F8 lea rcx, [rsp + 0x80]
+028C0300 call 0x1817f2a50
+028C0305 mov rsi, rax
+028C0308 test r13, r13
+028C030B je 0x1828c06ee
+028C0311 mov r15, qword ptr [r13 + 0xb0]
+028C0318 mov rcx, qword ptr [rip + 0x25a25b1]
+028C031F call 0x1805aa2d0
+028C0324 mov rdi, rax
+028C0327 mov rdx, qword ptr [rip + 0x259787a]
+028C032E mov rcx, rax
+028C0331 call 0x1811709a0
+028C0336 test rdi, rdi
+028C0339 je 0x1828c06e9
+028C033F mov rdx, qword ptr [rip + 0x259795a]
+028C0346 inc dword ptr [rdi + 0x1c]
+028C0349 mov rcx, qword ptr [rdi + 0x10]
+028C034D movsxd r8, dword ptr [rdi + 0x18]
+028C0351 test rcx, rcx
+028C0354 je 0x1828c06e4
+028C035A cmp r8d, dword ptr [rcx + 0x18]
+028C035E jb 0x1828c039a
+028C0360 mov rax, qword ptr [rdx + 0x20]
+028C0364 mov r8, qword ptr [rax + 0xc0]
+028C036B mov r8, qword ptr [r8 + 0x70]
+028C036F mov rdx, rsi
+028C0372 mov rcx, rdi
+028C0375 call 0x181249970
+028C037A jmp 0x1828c03c0
+028C037C movzx ecx, cx
+028C037F add rcx, rcx
+028C0382 movsxd rdx, dword ptr [r8 + rcx*8 + 8]
+028C0387 shl rdx, 4
+028C038B add rdx, 0x138
+028C0392 add rdx, r10
+028C0395 jmp 0x1828c02a9
+028C039A lea eax, [r8 + 1]
+028C039E mov dword ptr [rdi + 0x18], eax
+028C03A1 cmp r8d, dword ptr [rcx + 0x18]
+028C03A5 jae 0x1828c069e
+028C03AB mov qword ptr [rcx + r8*8 + 0x20], rsi
+028C03B0 lea rcx, [rcx + r8*8]
+028C03B4 add rcx, 0x20
+028C03B8 mov rdx, rsi
+028C03BB call 0x1805a91f0
+028C03C0 test r15, r15
+028C03C3 je 0x1828c06df
+028C03C9 mov r9, qword ptr [rip + 0x257e8f8]
+028C03D0 mov r10, qword ptr [r15]
+028C03D3 movzx ecx, bx
+028C03D6 movzx edx, word ptr [r10 + 0x12e]
+028C03DE cmp bx, dx
+028C03E1 jae 0x1828c0408
+028C03E3 mov r8, qword ptr [r10 + 0xb0]
+028C03EA nop word ptr [rax + rax]
+028C03F0 movzx eax, cx
+028C03F3 add rax, rax
+028C03F6 cmp qword ptr [r8 + rax*8], r9
+028C03FA je 0x1828c0567
+028C0400 inc cx
+028C0403 cmp cx, dx
+028C0406 jb 0x1828c03f0
+028C0408 xor r8d, r8d
+028C040B mov rdx, r9
+028C040E mov rcx, r15
+028C0411 call 0x1805b28b0
+028C0416 mov r9, rax
+028C0419 mov rax, qword ptr [r9]
+028C041C mov r9, qword ptr [r9 + 8]
+028C0420 mov r8, rdi
+028C0423 xor edx, edx
+028C0425 mov rcx, r15
+028C0428 call rax
+028C042A mov qword ptr [r13 + 0xc0], rax
+028C0431 lea rcx, [r13 + 0xc0]
+028C0438 mov rdx, rax
+028C043B call 0x1805a91f0
+028C0440 mov rsi, qword ptr [r13 + 0x60]
+028C0444 mov rcx, qword ptr [r13 + 0xc0]
+028C044B test rcx, rcx
+028C044E je 0x1828c06da
+028C0454 xor edx, edx
+028C0456 call 0x18295a480 ; EndOfRunRecord.get_LocalPlayerData
+028C045B test rax, rax
+028C045E je 0x1828c06d5
+028C0464 mov r15, qword ptr [rax + 0x38]
+028C0468 test rsi, rsi
+028C046B je 0x1828c06d0
+028C0471 cmp byte ptr [rip + 0x29213b2], 0
+028C0478 jne 0x1828c04b1
+028C047A lea rcx, [rip + 0x25d9c4f]
+028C0481 call 0x1805aa070
+028C0486 lea rcx, [rip + 0x25b1e53]
+028C048D call 0x1805aa070
+028C0492 lea rcx, [rip + 0x25b1f3f]
+028C0499 call 0x1805aa070
+028C049E lea rcx, [rip + 0x25d9d2b]
+028C04A5 call 0x1805aa070
+028C04AA mov byte ptr [rip + 0x2921379], 1
+028C04B1 mov rax, qword ptr [rsi + 0x28]
+028C04B5 test rax, rax
+028C04B8 je 0x1828c06cb
+028C04BE cmp ebx, dword ptr [rax + 0x18]
+028C04C1 jge 0x1828c0585
+028C04C7 test r15, r15
+028C04CA je 0x1828c06b7
+028C04D0 mov edi, dword ptr [r15 + 0x18]
+028C04D4 cmp ebx, edi
+028C04D6 setl r12b
+028C04DA mov r8, qword ptr [rip + 0x25b1ef7]
+028C04E1 mov edx, ebx
+028C04E3 mov rcx, rax
+028C04E6 call 0x181171840
+028C04EB test rax, rax
+028C04EE je 0x1828c06b2
+028C04F4 xor edx, edx
+028C04F6 mov rcx, rax
+028C04F9 call 0x183877b60
+028C04FE test rax, rax
+028C0501 je 0x1828c06ad
+028C0507 xor r8d, r8d
+028C050A movzx edx, r12b
+028C050E mov rcx, rax
+028C0511 call 0x18387d480
+028C0516 cmp ebx, edi
+028C0518 jge 0x1828c0560
+028C051A mov rcx, qword ptr [rsi + 0x28]
+028C051E test rcx, rcx
+028C0521 je 0x1828c06a8
+028C0527 mov r8, qword ptr [rip + 0x25b1eaa]
+028C052E mov edx, ebx
+028C0530 call 0x181171840
+028C0535 mov rdi, rax
+028C0538 mov r8, qword ptr [rip + 0x25d9c91]
+028C053F mov edx, ebx
+028C0541 mov rcx, r15
+028C0544 call 0x181171840
+028C0549 test rdi, rdi
+028C054C je 0x1828c06a3
+028C0552 xor r8d, r8d
+028C0555 mov rdx, rax
+028C0558 mov rcx, rdi
+028C055B call 0x1828bc3d0 ; SpellStatButton.Show
+028C0560 inc ebx
+028C0562 jmp 0x1828c04b1
+028C0567 movzx ecx, cx
+028C056A add rcx, rcx
+028C056D movsxd r9, dword ptr [r8 + rcx*8 + 8]
+028C0572 shl r9, 4
+028C0576 add r9, 0x138
+028C057D add r9, r10
+028C0580 jmp 0x1828c0419
+028C0585 mov rbx, qword ptr [r13 + 0x70]
+028C0589 mov rcx, qword ptr [r13 + 0xc0]
+028C0590 test rcx, rcx
+028C0593 je 0x1828c06c6
+028C0599 xor edx, edx
+028C059B call 0x18295a480 ; EndOfRunRecord.get_LocalPlayerData
+028C05A0 test rax, rax
+028C05A3 je 0x1828c06c1
+028C05A9 test rbx, rbx
+028C05AC je 0x1828c06bc
+028C05B2 xor r8d, r8d
+028C05B5 mov rdx, qword ptr [rax + 0x40]
+028C05B9 mov rcx, rbx
+028C05BC call 0x182835390 ; ArtifactStatSelector.Set
+028C05C1 nop 
+028C05C2 mov dword ptr [r14], 0xfffffffe
+028C05C9 mov rcx, qword ptr [rip + 0x25793f8]
+028C05D0 cmp dword ptr [rcx + 0xe4], 0
+028C05D7 jne 0x1828c05de
+028C05D9 call 0x1805aa3c0
+028C05DE xor edx, edx
+028C05E0 lea rcx, [r14 + 8]
+028C05E4 call 0x182291b70
+028C05E9 mov rbx, qword ptr [rsp + 0x78]
+028C05EE mov rsi, qword ptr [rsp + 0x88]
+028C05F6 add rsp, 0x40
+028C05FA pop r15
+028C05FC pop r14
+028C05FE pop r13
+028C0600 pop r12
+028C0602 pop rdi
+028C0603 ret 
+028C0604 mov dword ptr [r14], ebx
+028C0607 mov rax, qword ptr [rsp + 0x80]
+028C060F mov qword ptr [r14 + 0x28], rax
+028C0613 lea rcx, [r14 + 0x28]
+028C0617 xor edx, edx
+028C0619 call 0x1805a91f0
+028C061E mov rcx, qword ptr [rip + 0x25793a3]
+028C0625 cmp dword ptr [rcx + 0xe4], 0
+028C062C jne 0x1828c0633
+028C062E call 0x1805aa3c0
+028C0633 mov r9, qword ptr [rip + 0x2614ba6]
+028C063A mov r8, r14
+028C063D lea rdx, [rsp + 0x80]
+028C0645 lea rcx, [r14 + 8]
+028C0649 call 0x180a0ada0
+028C064E nop 
+028C064F jmp 0x1828c05e9
+028C0651 mov rax, qword ptr [rsp + 0x70]
+028C0656 mov dword ptr [rax], 0xfffffffe
+028C065C lea rbx, [rax + 8]
+028C0660 mov eax, dword ptr [rsp + 0x38]
+028C0664 dec eax
+028C0666 movsxd rdx, eax
+028C0669 mov rdi, qword ptr [rsp + rdx*8 + 0x30]
+028C066E lea rcx, [rip + 0x2579353]
+028C0675 call 0x1805aa090
+028C067A cmp dword ptr [rax + 0xe4], 0
+028C0681 jne 0x1828c068b
+028C0683 mov rcx, rax
+028C0686 call 0x1805aa3c0
+028C068B xor r8d, r8d
+028C068E mov rdx, rdi
+028C0691 mov rcx, rbx
+028C0694 call 0x182291b00
+028C0699 jmp 0x1828c05e9
+028C069E call 0x1805aa310
+028C06A3 call 0x1805aa320
+028C06A8 call 0x1805aa320
+028C06AD call 0x1805aa320
+028C06B2 call 0x1805aa320
+028C06B7 call 0x1805aa320
+028C06BC call 0x1805aa320
+028C06C1 call 0x1805aa320
+028C06C6 call 0x1805aa320
+028C06CB call 0x1805aa320
+028C06D0 call 0x1805aa320
+028C06D5 call 0x1805aa320
+028C06DA call 0x1805aa320
+028C06DF call 0x1805aa320
+028C06E4 call 0x1805aa320
+028C06E9 call 0x1805aa320
+028C06EE call 0x1805aa320
+028C06F3 call 0x1805aa320
+028C06F8 call 0x1805aa320
+028C06FD call 0x1805aa320
+
+RVA 03662E70 
+03662E70 push rsi
+03662E72 sub rsp, 0x20
+03662E76 cmp byte ptr [rcx + 0xe8], 0
+03662E7D mov rsi, rcx
+03662E80 jne 0x183662e8f
+03662E82 mov rax, qword ptr [rcx + 0xe0]
+03662E89 add rsp, 0x20
+03662E8D pop rsi
+03662E8E ret 
+03662E8F cmp byte ptr [rip + 0x1b8524e], 0
+03662E96 mov qword ptr [rsp + 0x30], rbx
+03662E9B mov qword ptr [rsp + 0x40], rdi
+03662EA0 jne 0x183662eb5
+03662EA2 lea rcx, [rip + 0x185094f]
+03662EA9 call 0x1805aa070
+03662EAE mov byte ptr [rip + 0x1b8522f], 1
+03662EB5 mov edx, dword ptr [rsi + 0x6e0]
+03662EBB mov rcx, qword ptr [rip + 0x1850936]
+03662EC2 mov qword ptr [rsp + 0x38], rbp
+03662EC7 call 0x1805a9270
+03662ECC lea rcx, [rsi + 0x6d8]
+03662ED3 xor edx, edx
+03662ED5 mov rdi, rax
+03662ED8 xor ebx, ebx
+03662EDA call 0x181b88800
+03662EDF test eax, eax
+03662EE1 jle 0x183662f1f
+03662EE3 xor r8d, r8d
+03662EE6 lea rcx, [rsi + 0x6d8]
+03662EED mov edx, ebx
+03662EEF call 0x183685b80
+03662EF4 test ax, ax
+03662EF7 je 0x183662f1f
+03662EF9 test rdi, rdi
+03662EFC je 0x183662f47
+03662EFE cmp ebx, dword ptr [rdi + 0x18]
+03662F01 jae 0x183662f4d
+03662F03 movsxd rcx, ebx
+03662F06 xor edx, edx
+03662F08 inc ebx
+03662F0A mov word ptr [rdi + rcx*2 + 0x20], ax
+03662F0F lea rcx, [rsi + 0x6d8]
+03662F16 call 0x181b88800
+03662F1B cmp ebx, eax
+03662F1D jl 0x183662ee3
+03662F1F xor r8d, r8d
+03662F22 mov byte ptr [rsi + 0xe8], 0
+03662F29 mov rdx, rdi
+03662F2C xor ecx, ecx
+03662F2E mov rbp, qword ptr [rsp + 0x38]
+03662F33 mov rbx, qword ptr [rsp + 0x30]
+03662F38 mov rdi, qword ptr [rsp + 0x40]
+03662F3D add rsp, 0x20
+03662F41 pop rsi
+
+RVA 026CA800 PlayerHealthContainer.CalculateDamageAfterArmor
+026CA800 push rbx
+026CA802 sub rsp, 0x30
+026CA806 cmp byte ptr [rip + 0x2b15cb4], 0
+026CA80D mov rbx, rcx
+026CA810 movaps xmmword ptr [rsp + 0x20], xmm6
+026CA815 movaps xmm6, xmm1
+026CA818 jne 0x1826ca82d
+026CA81A lea rcx, [rip + 0x276f2ff]
+026CA821 call 0x1805aa070
+026CA826 mov byte ptr [rip + 0x2b15c94], 1
+026CA82D mov r8, qword ptr [rbx + 0x180]
+026CA834 test r8, r8
+026CA837 je 0x1826ca889
+026CA839 mov rdx, qword ptr [rip + 0x276f2e0]
+026CA840 mov ecx, 0xb
+026CA845 mov r9d, 0xe
+026CA84B call 0x1800046a0
+026CA850 movaps xmm2, xmm0
+026CA853 mulss xmm0, dword ptr [rip + 0x17448a5]
+026CA85B mulss xmm2, dword ptr [rip + 0x1744899]
+026CA863 addss xmm0, dword ptr [rip + 0x15ee32d]
+026CA86B addss xmm2, dword ptr [rip + 0x15ee325]
+026CA873 divss xmm2, xmm0
+026CA877 mulss xmm2, xmm6
+026CA87B movaps xmm6, xmmword ptr [rsp + 0x20]
+026CA880 movaps xmm0, xmm2
+026CA883 add rsp, 0x30
+026CA887 pop rbx
+026CA888 ret 
+026CA889 call 0x1805aa320
+Offer modifier definition 2106 StaticStatModifier
+Offer limit sentinel -1.0
+Pinned Armor Float32 constants {'denominator': 0.01600000075995922, 'numerator': 0.007000000216066837, 'intercept': 1.0}

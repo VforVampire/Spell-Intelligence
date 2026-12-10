@@ -1,0 +1,141 @@
+Runtime.dll SHA-256 d31239ae34e67d7821aa22e590755fefa469c502e316a8807226cf673d3019f9
+StatType BaseSpellStatEntry::statType()
+IL_0000: ldarg.0
+IL_0001: call System.IntPtr Il2CppInterop.Runtime.IL2CPP::Il2CppObjectBaseToPtrNotNull(Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)
+IL_0006: ldsfld System.IntPtr BaseSpellStatEntry::NativeFieldInfoPtr_statType
+IL_000b: call System.UInt32 Il2CppInterop.Runtime.IL2CPP::il2cpp_field_get_offset(System.IntPtr)
+IL_0010: add
+IL_0011: stloc.0
+IL_0012: ldloc.0
+IL_0013: ldobj StatType
+IL_0018: ret
+TMPro.TMP_Text BaseSpellStatEntry::statValue()
+IL_0000: ldarg.0
+IL_0001: call System.IntPtr Il2CppInterop.Runtime.IL2CPP::Il2CppObjectBaseToPtrNotNull(Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)
+IL_0006: ldsfld System.IntPtr BaseSpellStatEntry::NativeFieldInfoPtr_statValue
+IL_000b: call System.UInt32 Il2CppInterop.Runtime.IL2CPP::il2cpp_field_get_offset(System.IntPtr)
+IL_0010: add
+IL_0011: stloc.0
+IL_0012: ldloc.0
+IL_0013: ldind.i
+IL_0014: dup
+IL_0015: brtrue.s IL_001b
+IL_0017: pop
+IL_0018: ldnull
+IL_0019: br.s IL_0020
+IL_001b: call !!0 Il2CppInterop.Runtime.Runtime.Il2CppObjectPool::Get<TMPro.TMP_Text>(System.IntPtr)
+IL_0020: nop
+IL_0021: ret
+Runtime.dll SHA-256 d31239ae34e67d7821aa22e590755fefa469c502e316a8807226cf673d3019f9
+SpellStatDetailsPanel StatButtonsPanel::spellDetailsPanel()
+IL_0000: ldarg.0
+IL_0001: call System.IntPtr Il2CppInterop.Runtime.IL2CPP::Il2CppObjectBaseToPtrNotNull(Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)
+IL_0006: ldsfld System.IntPtr StatButtonsPanel::NativeFieldInfoPtr_spellDetailsPanel
+IL_000b: call System.UInt32 Il2CppInterop.Runtime.IL2CPP::il2cpp_field_get_offset(System.IntPtr)
+IL_0010: add
+IL_0011: stloc.0
+IL_0012: ldloc.0
+IL_0013: ldind.i
+IL_0014: dup
+IL_0015: brtrue.s IL_001b
+IL_0017: pop
+IL_0018: ldnull
+IL_0019: br.s IL_0020
+IL_001b: call !!0 Il2CppInterop.Runtime.Runtime.Il2CppObjectPool::Get<SpellStatDetailsPanel>(System.IntPtr)
+IL_0020: nop
+IL_0021: ret
+UnityEngine.GameObject StatButtonsPanel::currentActivePanel()
+IL_0000: ldarg.0
+IL_0001: call System.IntPtr Il2CppInterop.Runtime.IL2CPP::Il2CppObjectBaseToPtrNotNull(Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)
+IL_0006: ldsfld System.IntPtr StatButtonsPanel::NativeFieldInfoPtr_currentActivePanel
+IL_000b: call System.UInt32 Il2CppInterop.Runtime.IL2CPP::il2cpp_field_get_offset(System.IntPtr)
+IL_0010: add
+IL_0011: stloc.0
+IL_0012: ldloc.0
+IL_0013: ldind.i
+IL_0014: dup
+IL_0015: brtrue.s IL_001b
+IL_0017: pop
+IL_0018: ldnull
+IL_0019: br.s IL_0020
+IL_001b: call !!0 Il2CppInterop.Runtime.Runtime.Il2CppObjectPool::Get<UnityEngine.GameObject>(System.IntPtr)
+IL_0020: nop
+IL_0021: ret
+SelectableButton StatButtonsPanel::currentSelectedButton()
+IL_0000: ldarg.0
+IL_0001: call System.IntPtr Il2CppInterop.Runtime.IL2CPP::Il2CppObjectBaseToPtrNotNull(Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)
+IL_0006: ldsfld System.IntPtr StatButtonsPanel::NativeFieldInfoPtr_currentSelectedButton
+IL_000b: call System.UInt32 Il2CppInterop.Runtime.IL2CPP::il2cpp_field_get_offset(System.IntPtr)
+IL_0010: add
+IL_0011: stloc.0
+IL_0012: ldloc.0
+IL_0013: ldind.i
+IL_0014: dup
+IL_0015: brtrue.s IL_001b
+IL_0017: pop
+IL_0018: ldnull
+IL_0019: br.s IL_0020
+IL_001b: call !!0 Il2CppInterop.Runtime.Runtime.Il2CppObjectPool::Get<SelectableButton>(System.IntPtr)
+IL_0020: nop
+IL_0021: ret
+ILocalPlayer StatButtonsPanel::localPlayer()
+IL_0000: ldarg.0
+IL_0001: call System.IntPtr Il2CppInterop.Runtime.IL2CPP::Il2CppObjectBaseToPtrNotNull(Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)
+IL_0006: ldsfld System.IntPtr StatButtonsPanel::NativeFieldInfoPtr_localPlayer
+IL_000b: call System.UInt32 Il2CppInterop.Runtime.IL2CPP::il2cpp_field_get_offset(System.IntPtr)
+IL_0010: add
+IL_0011: stloc.0
+IL_0012: ldloc.0
+IL_0013: ldind.i
+IL_0014: dup
+IL_0015: brtrue.s IL_001b
+IL_0017: pop
+IL_0018: ldnull
+IL_0019: br.s IL_0020
+IL_001b: call !!0 Il2CppInterop.Runtime.Runtime.Il2CppObjectPool::Get<ILocalPlayer>(System.IntPtr)
+IL_0020: nop
+IL_0021: ret
+Unity.TextMeshPro.dll SHA-256 6f8c2bcd2091204a33564ab67e8392390c489a795f85777e07e66f34dd7cbc13
+System.String TMPro.TMP_Text::m_text()
+IL_0000: ldarg.0
+IL_0001: call System.IntPtr Il2CppInterop.Runtime.IL2CPP::Il2CppObjectBaseToPtrNotNull(Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)
+IL_0006: ldsfld System.IntPtr TMPro.TMP_Text::NativeFieldInfoPtr_m_text
+IL_000b: call System.UInt32 Il2CppInterop.Runtime.IL2CPP::il2cpp_field_get_offset(System.IntPtr)
+IL_0010: add
+IL_0011: stloc.0
+IL_0012: ldloc.0
+IL_0013: ldind.i
+IL_0014: call System.String Il2CppInterop.Runtime.IL2CPP::Il2CppStringToManaged(System.IntPtr)
+IL_0019: ret
+System.Boolean TMPro.TMP_Text::m_IsTextBackingStringDirty()
+IL_0000: ldarg.0
+IL_0001: call System.IntPtr Il2CppInterop.Runtime.IL2CPP::Il2CppObjectBaseToPtrNotNull(Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)
+IL_0006: ldsfld System.IntPtr TMPro.TMP_Text::NativeFieldInfoPtr_m_IsTextBackingStringDirty
+IL_000b: call System.UInt32 Il2CppInterop.Runtime.IL2CPP::il2cpp_field_get_offset(System.IntPtr)
+IL_0010: add
+IL_0011: stloc.0
+IL_0012: ldloc.0
+IL_0013: ldobj System.Boolean
+IL_0018: ret
+System.String TMPro.TMP_Text::text()
+IL_0000: ldarg.0
+IL_0001: call System.IntPtr Il2CppInterop.Runtime.IL2CPP::Il2CppObjectBaseToPtrNotNull(Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)
+IL_0006: pop
+IL_0007: ldc.i4.0
+IL_0008: conv.u
+IL_0009: stloc.1
+IL_000a: ldarg.0
+IL_000b: call System.IntPtr Il2CppInterop.Runtime.IL2CPP::Il2CppObjectBaseToPtr(Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)
+IL_0010: ldsfld System.IntPtr TMPro.TMP_Text::NativeMethodInfoPtr_get_text_Public_Virtual_New_get_String_0
+IL_0015: call System.IntPtr Il2CppInterop.Runtime.IL2CPP::il2cpp_object_get_virtual_method(System.IntPtr,System.IntPtr)
+IL_001a: ldarg.0
+IL_001b: call System.IntPtr Il2CppInterop.Runtime.IL2CPP::Il2CppObjectBaseToPtrNotNull(Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)
+IL_0020: ldloc.1
+IL_0021: ldloca.s V_0
+IL_0023: call System.IntPtr Il2CppInterop.Runtime.IL2CPP::il2cpp_runtime_invoke(System.IntPtr,System.IntPtr,System.Void**,System.IntPtr&)
+IL_0028: stloc.2
+IL_0029: ldloc.0
+IL_002a: call System.Void Il2CppInterop.Runtime.Il2CppException::RaiseExceptionIfNecessary(System.IntPtr)
+IL_002f: ldloc.2
+IL_0030: call System.String Il2CppInterop.Runtime.IL2CPP::Il2CppStringToManaged(System.IntPtr)
+IL_0035: ret

@@ -1,0 +1,61 @@
+{
+  "classification": "DERIVED illustrative counterexamples; branches are not claims about live Armor templates",
+  "same_visible_offer": 36.0,
+  "same_visible_hp": 1350.0,
+  "cases": [
+    {
+      "mode": "add",
+      "base": 80,
+      "existing_modifier_sum": 20,
+      "override": null,
+      "before": {
+        "armor": 100.0,
+        "reduction": 0.34615379571914673,
+        "current_hp": 1350.0,
+        "armor_only_ehp": 2064.705810546875
+      },
+      "after": {
+        "armor": 136.0,
+        "reduction": 0.3853904604911804,
+        "current_hp": 1350.0,
+        "armor_only_ehp": 2196.5166015625
+      }
+    },
+    {
+      "mode": "add",
+      "base": 80,
+      "existing_modifier_sum": 20,
+      "override": 100,
+      "before": {
+        "armor": 100.0,
+        "reduction": 0.34615379571914673,
+        "current_hp": 1350.0,
+        "armor_only_ehp": 2064.705810546875
+      },
+      "after": {
+        "armor": 100.0,
+        "reduction": 0.34615379571914673,
+        "current_hp": 1350.0,
+        "armor_only_ehp": 2064.705810546875
+      }
+    },
+    {
+      "mode": "percent_add",
+      "base": 50,
+      "existing_modifier_sum": 100,
+      "override": null,
+      "before": {
+        "armor": 100.0,
+        "reduction": 0.34615379571914673,
+        "current_hp": 1350.0,
+        "armor_only_ehp": 2064.705810546875
+      },
+      "after": {
+        "armor": 118.00000762939453,
+        "reduction": 0.3677285313606262,
+        "current_hp": 1350.0,
+        "armor_only_ehp": 2135.158935546875
+      }
+    }
+  ]
+}

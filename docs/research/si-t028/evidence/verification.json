@@ -1,0 +1,23 @@
+{
+  "baseline_commit": "131f676379d7770e3bb16226e4c2379370249440",
+  "build": 27205166,
+  "blockers": [
+    "Armor counterfactual premises",
+    "rendered text accessor/panel publication"
+  ],
+  "accepted_version": "0.17.0.1",
+  "accepted_dll_sha256": "d1ff9621762bc21ab78063f4270b8ea2d52ad2777c320d21a13e4b8459da3f97",
+  "accepted_pdb_sha256": "e70dbea241ee3894e30fc7a4da5a9cbadb61e37429fe0a8963701cdb361948e1",
+  "accepted_artifact_directory": "%LOCALAPPDATA%/SpellIntelligence/Bootstrap/SI-T005/SI-T027/correction-0.17.0.1/build-a/output/bin/SpellIntelligence.Probe/release",
+  "historical_archive_sha256": {
+    "SpellIntelligence_SI-T027_REVIEW.zip": "d38c4b9c811db384f3ce683e7b3b0d353e3c6037ebd5ac4e88e30df7d560d7e5",
+    "SpellIntelligence_SI-T027_RUNTIME_REVIEW.zip": "73c1f7529ca5b60a6f9f24beb20a12ff4e33bea8802e17bae592e652a6aaba34",
+    "SpellIntelligence_SI-T024_R02_REVIEW.zip": "8467aede3d7e378f33297c2e3c5d5d1398b45dc7cb595f090a683c39075639f7"
+  },
+  "r02_verified_paths": 48,
+  "runtime_or_product_source_changes": false,
+  "sdk_invoked": false,
+  "offline_evidence_tests": 3,
+  "accepted_python_tests_rerun": 5,
+  "native_reproduction": "inspect_native.py takes the directory containing accepted inspect_native_build.py, the installed game root and the pinned Capstone DLL. The imported reader verifies both game native input hashes and Capstone identity."
+}
