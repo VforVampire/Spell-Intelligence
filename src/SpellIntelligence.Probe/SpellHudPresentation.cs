@@ -6,44 +6,50 @@ internal sealed class SpellHudPresentation
 {
     private readonly OwnedSpell[] owned = new OwnedSpell[SpellRosterProvider.Limit];
     private readonly string[] rows = new string[SpellRosterProvider.Limit];
-    private OwnedSpell? representative;
+    private readonly Detail[] details = new Detail[SpellRosterProvider.Limit];
     private (long Run, RunIdentity? Scene, SpellOwnerKey? Owner, long Revision) context;
-    private (float? Damage, float? Rate, float? Size) bases;
-    private long? tick, statTick;
+    private long? tick;
     private int count;
     private bool knownRoster;
 
+    private record struct Detail(long? Tick, float? Damage, float? Rate, float? Size, string? Text);
+
     internal int Count => count;
     internal string Empty => knownRoster ? "No owned spells" : "Spell roster unavailable";
-    internal string StatHeading { get; private set; } = "Stored base stats unavailable";
-    internal string Stats { get; private set; } = "";
     internal string Configuration => count > 0 ? ElementIntelligence.ConfigurationLine(owned[0].Element) : "";
     internal string Row(int index) => rows[index];
-    internal bool IsFresh(long now, long maxAge) => tick is long last && now >= last && now - last <= maxAge;
-    internal bool HasFreshStats(long now, long maxAge) =>
-        statTick is long last && now >= last && now - last <= maxAge;
+    internal string Row(int index, long now, long maxAge) =>
+        Fresh(details[index].Tick, now, maxAge) ? details[index].Text! : rows[index];
+    internal bool IsFresh(long now, long maxAge) => Fresh(tick, now, maxAge);
+
+    private static bool Fresh(long? timestamp, long now, long maxAge) =>
+        timestamp is long last && now >= last && now - last <= maxAge;
 
     internal void Clear()
     {
-        tick = null;
         count = 0;
         knownRoster = false;
-        SetStats(null, default, null);
+        tick = null;
+        context = default;
+        Array.Clear(details);
     }
 
     internal void Apply(SpellRosterSnapshot roster, ReadOnlySpan<OwnedSpell> spells, SpellStatBatch status,
         int? type, ReadOnlySpan<StoredSpellStat> stats)
     {
-        tick = roster.Tick;
         if (roster.Status != SpellReadStatus.Available || !roster.Owner.HasValue || !roster.SceneRun.HasValue ||
             spells.Length != roster.Count || spells.Length > SpellRosterProvider.Limit)
         {
-            count = 0;
-            knownRoster = false;
-            SetStats(null, default, null);
+            Clear();
+            tick = roster.Tick;
             return;
         }
 
+        tick = roster.Tick;
+        var current = (roster.Run, roster.SceneRun, roster.Owner, roster.Revision);
+        if (context != current || status is SpellStatBatch.Faulted or SpellStatBatch.PrerequisiteUnavailable)
+            Array.Clear(details);
+        context = current;
         for (int i = 0; i < spells.Length; i++)
         {
             OwnedSpell spell = spells[i];
@@ -52,43 +58,27 @@ internal sealed class SpellHudPresentation
                 rows[i] = string.Create(CultureInfo.InvariantCulture,
                     $"{DisplayName(spell.Type)} L{spell.Level} | {ElementIntelligence.Name(spell.Element)}");
                 owned[i] = spell;
+                details[i] = default;
             }
+
+            if (spell.Type != type)
+                continue;
+            if (status != SpellStatBatch.Available || stats.Length > SpellStoredStats.Limit)
+            {
+                details[i] = default;
+                continue;
+            }
+
+            float? damage = Value(stats, 0), rate = Value(stats, 2), size = Value(stats, 6);
+            ref Detail detail = ref details[i];
+            if (detail.Text is null || detail.Damage != damage || detail.Rate != rate || detail.Size != size)
+                detail = new(roster.Tick, damage, rate, size,
+                    $"{rows[i]}\n  {Number(damage)} / {Number(rate)} / {Number(size)}");
+            else
+                detail.Tick = roster.Tick;
         }
         count = spells.Length;
         knownRoster = true;
-        // The first roster entry anchors the UI while Stage B continues sampling every owned spell.
-        var current = (roster.Run, roster.SceneRun, roster.Owner, roster.Revision);
-        OwnedSpell? chosen = count > 0 ? spells[0] : null;
-        if (context != current || representative != chosen)
-            SetStats(chosen, default, null);
-        context = current;
-        if (!chosen.HasValue || status is SpellStatBatch.Faulted or SpellStatBatch.PrerequisiteUnavailable)
-        {
-            SetStats(chosen, default, null);
-            return;
-        }
-        if (chosen.Value.Type != type)
-            return;
-
-        if (status == SpellStatBatch.Available && stats.Length <= SpellStoredStats.Limit)
-            SetStats(chosen, (Value(stats, 0), Value(stats, 2), Value(stats, 6)), roster.Tick);
-        else
-            SetStats(chosen, default, null);
-    }
-
-    private void SetStats(OwnedSpell? spell, (float? Damage, float? Rate, float? Size) values, long? updated)
-    {
-        statTick = updated;
-        if (representative == spell && bases == values)
-            return;
-        representative = spell;
-        bases = values;
-        StatHeading = spell.HasValue
-            ? "Stored base | " + DisplayName(spell.Value.Type)
-            : "Stored base stats unavailable";
-        Stats = spell.HasValue
-            ? $"Dmg {Number(values.Damage)} | Rate {Number(values.Rate)} | Size {Number(values.Size)}"
-            : "";
     }
 
     private static float? Value(ReadOnlySpan<StoredSpellStat> stats, int id)
@@ -108,11 +98,12 @@ internal sealed class SpellHudPresentation
 
     private static string Number(float? value) => value?.ToString("G4", CultureInfo.InvariantCulture) ?? "--";
 
-    // Use a native UI name where the pinned-build roster-to-UI mapping has been corroborated.
-    private static string DisplayName(int type) => type switch
+    // Use game UI names only for corroborated spell IDs.
+    internal static string DisplayName(int type) => type switch
     {
         5 => "Phantom Blades",
         11 => "Chthonic Charge",
         _ => SpellRosterProvider.Label(type)
     };
 }
+

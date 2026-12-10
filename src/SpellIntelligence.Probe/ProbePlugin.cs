@@ -12,7 +12,7 @@ using UnityCore::UnityEngine;
 
 namespace SpellIntelligence;
 
-[BepInPlugin("spellintelligence.clock.probe", "Spell Intelligence", "0.15.1")]
+[BepInPlugin("spellintelligence.clock.probe", "Spell Intelligence", "0.16.0")]
 public sealed class ProbePlugin : BasePlugin
 {
     public override void Load()
@@ -48,7 +48,8 @@ public sealed class ProbePlugin : BasePlugin
                 telemetry.Defense ? work : null,
                 Directory.Exists(catalog) ? catalog : null,
                 Directory.Exists(family) ? family : null, spellEnabled ? spells : null,
-                spellEnabled && File.Exists(Path.Combine(work, SpellDiagnostics.StoredMarker)));
+                spellEnabled && File.Exists(Path.Combine(work, SpellDiagnostics.StoredMarker)),
+                File.Exists(Path.Combine(work, UnityUpgradeObservation.Marker)));
             startup?.End(StartupAnchor.Configure, configure);
         }
         catch (Exception error)

@@ -31,7 +31,7 @@ public sealed class ClockProbeComponent : MonoBehaviour
 
     internal void Configure(ManualLogSource logger, HudDiagnostics? recorder, bool hidden,
         string? defenseDirectory, string? catalogDirectory, string? familyDirectory,
-        string? spellDirectory, bool readStoredSpells)
+        string? spellDirectory, bool readStoredSpells, bool observeUpgrades)
     {
         log = logger;
         diagnostics = recorder;
@@ -77,7 +77,7 @@ public sealed class ClockProbeComponent : MonoBehaviour
         }
         try
         {
-            spellProbe = new SpellProbe(spellDirectory, readStoredSpells);
+            spellProbe = new SpellProbe(spellDirectory, readStoredSpells, observeUpgrades);
         }
         catch (Exception error)
         {
@@ -172,6 +172,7 @@ public sealed class ClockProbeComponent : MonoBehaviour
             {
                 spellDiagnosticsFault = true;
                 spellProbe.Presentation.Clear();
+                spellProbe.Offers?.Clear();
                 log.LogError($"Spell diagnostics disabled ({error.GetType().Name}).");
             }
         }
@@ -251,13 +252,13 @@ public sealed class ClockProbeComponent : MonoBehaviour
             {
                 if (diagnostics is null)
                 {
-                    hud.Draw(text, sections, spellProbe?.Presentation);
+                    hud.Draw(text, sections, spellProbe?.Presentation, spellProbe?.Offers);
                     return;
                 }
 
                 long beforePaint = GC.GetAllocatedBytesForCurrentThread();
                 long paintBegin = Stopwatch.GetTimestamp();
-                hud.Draw(text, sections, spellProbe?.Presentation);
+                hud.Draw(text, sections, spellProbe?.Presentation, spellProbe?.Offers);
                 diagnostics.RecordPaint(new(paintBegin, Stopwatch.GetTimestamp() - paintBegin,
                     GC.GetAllocatedBytesForCurrentThread() - beforePaint));
                 return;
@@ -269,7 +270,7 @@ public sealed class ClockProbeComponent : MonoBehaviour
             bool returned = false;
             try
             {
-                hud.Draw(text, sections, spellProbe?.Presentation, detail ? profiler : null);
+                hud.Draw(text, sections, spellProbe?.Presentation, spellProbe?.Offers, detail ? profiler : null);
                 returned = true;
             }
             finally

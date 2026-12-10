@@ -11,12 +11,16 @@ internal sealed class SpellProbe
     private readonly SampleCadence cadence = new((Stopwatch.Frequency + 1) / 2);
     private long? previous;
     private bool exportFault;
+    private readonly UnityUpgradeObservation? upgrades;
+    internal UpgradeOfferPresentation? Offers => upgrades?.Presentation;
     internal SpellHudPresentation Presentation { get; } = new();
     internal bool Measuring => diagnostics is not null && !exportFault;
 
-    internal SpellProbe(string? directory, bool exportStored)
+    internal SpellProbe(string? directory, bool exportStored, bool observeUpgrades)
     {
         this.exportStored = exportStored;
+        if (observeUpgrades)
+            upgrades = new();
         if (directory is not null)
             diagnostics = new(directory, exportStored);
     }
@@ -34,6 +38,7 @@ internal sealed class SpellProbe
             {
                 stored.Clear();
                 Presentation.Clear();
+                Offers?.Clear();
                 Record(new(roster.Snapshot, false, false, null, cadence.Skipped), false);
             }
             return;
@@ -74,6 +79,9 @@ internal sealed class SpellProbe
         long statEnd = measure ? Stopwatch.GetTimestamp() : 0;
         long statBytes = measure ? GC.GetAllocatedBytesForCurrentThread() : 0;
         Presentation.Apply(roster.Snapshot, roster.Rows, stored.Status, stored.Type, stored.Rows);
+        long projected = measure ? Stopwatch.GetTimestamp() : 0;
+        long projectedBytes = measure ? GC.GetAllocatedBytesForCurrentThread() : 0;
+        upgrades?.Observe(roster.Snapshot, receiver, roster.Rows);
         if (measure)
         {
             long end = Stopwatch.GetTimestamp(), endBytes = GC.GetAllocatedBytesForCurrentThread();
@@ -82,7 +90,9 @@ internal sealed class SpellProbe
                 stageB ? statBytes - splitBytes : 0, end - begin, endBytes - bytes,
                 stageB ? stored.Status : SpellStatBatch.PrerequisiteUnavailable, stageB ? stored.Type : null,
                 sharedRead.Ticks, sharedRead.Bytes, stageB ? stored.Visited : 0,
-                stageB ? stored.MissingIdentifierMask : null, end - statEnd, endBytes - statBytes), stageB);
+                stageB ? stored.MissingIdentifierMask : null, projected - statEnd, projectedBytes - statBytes,
+                upgrades is null ? 0 : end - projected, upgrades is null ? 0 : endBytes - projectedBytes,
+                Offers?.Count ?? 0, upgrades?.Faulted == true), stageB);
             previous = now;
         }
     }

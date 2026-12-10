@@ -30,6 +30,7 @@
     <Compile Include="../../src/SpellIntelligence.Probe/SpellDiagnostics.cs" Link="SpellDiagnostics.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/PrimitiveSpellCalculation.cs" Link="PrimitiveSpellCalculation.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/SpellHudPresentation.cs" Link="SpellHudPresentation.cs" />
+    <Compile Include="../../src/SpellIntelligence.Probe/UpgradeOfferPresentation.cs" Link="UpgradeOfferPresentation.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/ElementIntelligence.cs" Link="ElementIntelligence.cs" />
   </ItemGroup>
 </Project>

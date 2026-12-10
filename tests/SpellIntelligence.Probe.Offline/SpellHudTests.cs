@@ -21,29 +21,30 @@ internal static class SpellHudTests
         finally { CultureInfo.CurrentCulture = old; }
         Check(hud.Count == 2 && hud.Row(0) == "Phantom Blades L8 | Fire" && hud.Row(1) == "Arrow L3 | Fire + Ice",
             "owned display identity and composition");
-        Check(hud.StatHeading == "Stored base | Phantom Blades" && hud.Stats == "Dmg 320 | Rate 0.5 | Size 1" &&
+        Check(hud.Row(0, 100, 4).EndsWith("320 / 0.5 / 1") &&
             hud.Configuration == "Infusion config | Burn x0.33, 3 at 0.5s", "independent stored and configured context");
-        string first = hud.Row(0), stats = hud.Stats;
+        string first = hud.Row(0, 100, 4);
         hud.Apply(snapshot with { Tick = 101 }, roster, SpellStatBatch.Available, 14, values);
-        Check(ReferenceEquals(first, hud.Row(0)) && ReferenceEquals(stats, hud.Stats) &&
-            hud.IsFresh(102, 2) && !hud.IsFresh(104, 2), "rotation keeps readable focus and applies roster expiry");
-        Check(hud.HasFreshStats(104, 4) && !hud.HasFreshStats(105, 4), "rotation does not refresh stored sample age");
+        Check(ReferenceEquals(first, hud.Row(0, 101, 4)) && hud.Row(1, 101, 4).EndsWith("320 / 0.5 / 1") &&
+            hud.IsFresh(102, 2) && !hud.IsFresh(104, 2), "rotation populates second spell without relabeling first");
+        Check(hud.Row(0, 105, 4) == hud.Row(0) && hud.Row(1, 105, 4) != hud.Row(1), "independent expiration");
         long bytes = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 4096; i++)
             hud.Apply(snapshot, roster, SpellStatBatch.Available, 5, values);
         Check(GC.GetAllocatedBytesForCurrentThread() == bytes, "steady cached rows allocate no managed bytes");
 
         hud.Apply(snapshot, roster, SpellStatBatch.Changed, 5, values);
-        Check(!hud.HasFreshStats(100, 0) && hud.Count == 2, "failed focused stat batch hides only stored values");
+        Check(hud.Row(0, 101, 4) == hud.Row(0) && hud.Row(1, 101, 4) != hud.Row(1),
+            "failed focused batch clears only its slot");
         hud.Apply(snapshot, roster, SpellStatBatch.Available, 5,
             [new(0, StoredStatStatus.Duplicate), new(2, StoredStatStatus.Available, 0, 0)]);
-        Check(hud.Stats == "Dmg -- | Rate 0 | Size --", "missing and duplicate are distinct from observed zero");
+        Check(hud.Row(0, 100, 0).EndsWith("-- / 0 / --"), "missing and duplicate differ from observed zero");
         roster[0] = roster[0] with { Level = 9 };
         hud.Apply(snapshot, roster, SpellStatBatch.Available, 14, values);
-        Check(!hud.HasFreshStats(100, 0) && hud.Row(0) == "Phantom Blades L9 | Fire", "upgrade invalidates focused storage");
+        Check(hud.Row(0, 100, 0) == "Phantom Blades L9 | Fire", "upgrade invalidates focused storage");
         hud.Apply(snapshot, roster, SpellStatBatch.Available, 5, values);
         hud.Apply(snapshot with { SceneRun = new(5, 8) }, roster, SpellStatBatch.Available, 14, values);
-        Check(!hud.HasFreshStats(100, 0), "scene boundary invalidates focus even with identical roster");
+        Check(hud.Row(0, 100, 0) == hud.Row(0), "scene boundary invalidates same roster");
         hud.Apply(snapshot with { Status = SpellReadStatus.OwnerUnavailable }, roster, SpellStatBatch.Available, 5, values);
         Check(hud.Count == 0 && hud.Empty == "Spell roster unavailable", "owner failure clears old roster");
         hud.Apply(snapshot with { Count = 0 }, [], SpellStatBatch.NoRepresentative, null, []);
@@ -51,7 +52,7 @@ internal static class SpellHudTests
         hud.Apply(snapshot with { Count = 1 }, [new(11, 7, 0)], SpellStatBatch.NoRepresentative, null, []);
         Check(hud.Row(0) == "Chthonic Charge L7 | None", "corroborated Mine display name");
         hud.Clear();
-        Check(!hud.IsFresh(100, 4) && !hud.HasFreshStats(100, 4), "run exit clears display");
+        Check(!hud.IsFresh(100, 4), "run exit clears display");
 
         Check(HudLayout.TryCreate(0, 0, 1920, 1080, 5, out var wide) && wide.ShowSpells &&
             wide.X + HudLayout.SpellOffset > wide.X + 12 + HudLayout.DetailWidth &&
@@ -60,7 +61,7 @@ internal static class SpellHudTests
             !narrow.ShowSpells, "small display prioritizes the accepted left panels");
         Check(ElementIntelligence.Name(99) == "Unknown" && ElementIntelligence.ConfigurationLine(99) == "" &&
             ElementIntelligence.ConfigurationLine(16) == "Infusion config | Corruption x2.625", "element fallback and pinned factor");
-        Console.WriteLine("PASS: spell HUD ownership, stable focus, expiry, stored provenance and compact layout.");
+        Console.WriteLine("PASS: spell HUD ownership, independent stored detail freshness and compact layout.");
     }
 
     private static void Check(bool value, string message)
@@ -68,3 +69,4 @@ internal static class SpellHudTests
         if (!value) throw new InvalidOperationException(message);
     }
 }
+

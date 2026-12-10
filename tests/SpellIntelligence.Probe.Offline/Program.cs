@@ -80,6 +80,7 @@ StartupProfilerTests.Run();
 CombinedHudTests.Run();
 SpellFoundationTests.RunTests();
 SpellHudTests.Run();
+UpgradeOfferTests.Run();
 
 static void Check(bool ok, string name)
 {
