@@ -75,16 +75,13 @@ public sealed class ClockProbeComponent : MonoBehaviour
         {
             logger.LogError($"Defense probe initialization failed ({error.GetType().Name}).");
         }
-        if (spellDirectory is not null)
+        try
         {
-            try
-            {
-                spellProbe = new SpellProbe(spellDirectory, readStoredSpells);
-            }
-            catch (Exception error)
-            {
-                logger.LogError($"Spell probe initialization failed ({error.GetType().Name}).");
-            }
+            spellProbe = new SpellProbe(spellDirectory, readStoredSpells);
+        }
+        catch (Exception error)
+        {
+            logger.LogError($"Spell probe initialization failed ({error.GetType().Name}).");
         }
     }
 
@@ -163,7 +160,8 @@ public sealed class ClockProbeComponent : MonoBehaviour
         }
         RunIdentity? run = provider.ActiveRun;
         enemyProbe?.Observe(now, snapshot, run, Startup);
-        SharedDefenseRead shared = defenseProbe?.Observe(now, takeDefense, snapshot, run, receiver, Startup, takeSpell) ?? default;
+        bool measureShared = takeSpell && spellProbe?.Measuring == true;
+        SharedDefenseRead shared = defenseProbe?.Observe(now, takeDefense, snapshot, run, receiver, Startup, measureShared) ?? default;
         if (spellProbe is not null && !spellDiagnosticsFault)
         {
             try
@@ -173,6 +171,7 @@ public sealed class ClockProbeComponent : MonoBehaviour
             catch (Exception error)
             {
                 spellDiagnosticsFault = true;
+                spellProbe.Presentation.Clear();
                 log.LogError($"Spell diagnostics disabled ({error.GetType().Name}).");
             }
         }
@@ -252,13 +251,13 @@ public sealed class ClockProbeComponent : MonoBehaviour
             {
                 if (diagnostics is null)
                 {
-                    hud.Draw(text, sections);
+                    hud.Draw(text, sections, spellProbe?.Presentation);
                     return;
                 }
 
                 long beforePaint = GC.GetAllocatedBytesForCurrentThread();
                 long paintBegin = Stopwatch.GetTimestamp();
-                hud.Draw(text, sections);
+                hud.Draw(text, sections, spellProbe?.Presentation);
                 diagnostics.RecordPaint(new(paintBegin, Stopwatch.GetTimestamp() - paintBegin,
                     GC.GetAllocatedBytesForCurrentThread() - beforePaint));
                 return;
@@ -270,7 +269,7 @@ public sealed class ClockProbeComponent : MonoBehaviour
             bool returned = false;
             try
             {
-                hud.Draw(text, sections, detail ? profiler : null);
+                hud.Draw(text, sections, spellProbe?.Presentation, detail ? profiler : null);
                 returned = true;
             }
             finally

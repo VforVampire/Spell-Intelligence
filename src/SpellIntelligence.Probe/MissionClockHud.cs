@@ -14,11 +14,14 @@ internal sealed class MissionClockHud
     private GUIStyle? identityStyle, captionStyle, clockStyle;
     private GUIContent? identityLabel, captionLabel, clockLabel;
     private GUIContent[]? detailLabels;
+    private GUIContent[]? spellLabels;
     private readonly string?[] lastDetails = new string?[10];
+    private readonly string?[] lastSpells = new string?[SpellRosterProvider.Limit + 4];
     private string? lastText;
     private float fontScale;
 
-    public void Draw(string text, CombinedHudPresentation sections, StartupProfiler? profiler = null)
+    public void Draw(string text, CombinedHudPresentation sections, SpellHudPresentation? spells,
+        StartupProfiler? profiler = null)
     {
         profiler?.Mark(PaintStep.DrawEntry);
         Rect safe = Screen.safeArea;
@@ -79,6 +82,8 @@ internal sealed class MissionClockHud
             profiler?.Mark(PaintStep.ClockLabel);
             if (layout.ShowDetails)
                 DrawSections(layout, sections);
+            if (layout.ShowSpells && spells is not null)
+                DrawSpells(layout, spells);
         }
         finally
         {
@@ -107,17 +112,63 @@ internal sealed class MissionClockHud
         SetLabel(9, sections.CurrentEhp);
 
         DrawRow(0, 84, layout, identityStyle!);
-        DrawRow(1, 104, layout, captionStyle!);
+        DrawRow(1, 102, layout, captionStyle!);
         if (crabling.Contact.Length != 0)
-            DrawRow(2, 122, layout, captionStyle!);
-        DrawRow(3, 140, layout, captionStyle!);
+            DrawRow(2, 118, layout, captionStyle!);
+        DrawRow(3, 134, layout, captionStyle!);
         if (fleshCrab.Contact.Length != 0)
-            DrawRow(4, 158, layout, captionStyle!);
-        DrawRow(5, 182, layout, identityStyle!);
-        DrawRow(6, 202, layout, captionStyle!);
-        DrawRow(7, 220, layout, captionStyle!);
-        DrawRow(8, 238, layout, captionStyle!);
-        DrawRow(9, 256, layout, captionStyle!);
+            DrawRow(4, 150, layout, captionStyle!);
+        DrawRow(5, 166, layout, identityStyle!);
+        DrawRow(6, 184, layout, captionStyle!);
+        DrawRow(7, 200, layout, captionStyle!);
+        DrawRow(8, 216, layout, captionStyle!);
+        DrawRow(9, 232, layout, captionStyle!);
+    }
+
+    private void DrawSpells(HudLayout layout, SpellHudPresentation spells)
+    {
+        const int statHeading = SpellRosterProvider.Limit + 1;
+        if (spellLabels is null)
+        {
+            spellLabels = new GUIContent[lastSpells.Length];
+            for (int i = 0; i < spellLabels.Length; i++)
+                spellLabels[i] = new GUIContent();
+        }
+        DrawSpellRow(0, 26, "Owned spells | Infusion", layout, identityStyle!);
+        long now = Stopwatch.GetTimestamp();
+        if (!spells.IsFresh(now, Stopwatch.Frequency + Stopwatch.Frequency / 2))
+        {
+            DrawSpellRow(1, 45, "Spell roster unavailable", layout, captionStyle!);
+            return;
+        }
+        if (spells.Count == 0)
+        {
+            DrawSpellRow(1, 45, spells.Empty, layout, captionStyle!);
+            return;
+        }
+        for (int i = 0; i < spells.Count; i++)
+            DrawSpellRow(i + 1, 45 + 16 * i, spells.Row(i), layout, captionStyle!);
+        float after = 47 + 16 * spells.Count;
+        bool statsFresh = spells.HasFreshStats(now, 5 * Stopwatch.Frequency);
+        DrawSpellRow(statHeading, after, statsFresh ? spells.StatHeading : "Stored base stats unavailable",
+            layout, identityStyle!);
+        if (statsFresh)
+            DrawSpellRow(statHeading + 1, after + 18, spells.Stats, layout, captionStyle!);
+        if (spells.Configuration.Length != 0)
+            DrawSpellRow(statHeading + 2, after + 34, spells.Configuration, layout, captionStyle!);
+    }
+
+    private void DrawSpellRow(int index, float offset, string value, HudLayout layout, GUIStyle style)
+    {
+        if (!ReferenceEquals(lastSpells[index], value))
+        {
+            spellLabels![index].text = value;
+            lastSpells[index] = value;
+        }
+        float scale = layout.Scale;
+        var bounds = new Rect(layout.X + HudLayout.SpellOffset * scale, layout.Y + offset * scale,
+            HudLayout.SpellWidth * scale, 18 * scale);
+        GUI.Label(bounds, spellLabels![index], style);
     }
 
     private void SetLabel(int index, string text)
