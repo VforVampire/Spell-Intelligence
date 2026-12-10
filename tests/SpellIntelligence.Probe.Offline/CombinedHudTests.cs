@@ -50,6 +50,10 @@ internal static class CombinedHudTests
             Crabling = enemy.Crabling with { SourceContact = null, ContactCount = 0, FreshContactCount = 0 },
             FleshCrab = enemy.FleshCrab with { FreshHpCount = 1, SourceContact = new(1.5f, 3.75f), ContactCount = 2 }
         };
+        Check(display.CrablingText(9) == "Crabling | Max HP 462 [fresh]\nSource contact: 405" &&
+            display.FleshCrabText(9) == "FleshCrab | no recent observation" &&
+            display.DefenseText.Contains("Player HP: 877 / 1350"),
+            "grouped text preserves separate enemy deadlines");
         display.Apply(clock, run, replacement, defense with { Dodge = new(DefenseStatStatus.Invalid, 200) });
         Check(display.Crabling(1) == ("Crabling | Max HP 462 [fresh]", "Source contact: --") &&
             display.FleshCrab(1) == ("FleshCrab | Max HP 825-900 [fresh + recent]", "Source contact: 1.5-3.75"),

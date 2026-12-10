@@ -9,12 +9,12 @@ internal static class UpgradeOfferTests
             new(UpgradeOfferKind.CharacterStat, -1, 14, 12), default];
         OwnedSpell[] owned = [new(5, 7, 1)];
         hud.Apply(100, offers, owned);
-        Check(hud.Count == 3 && hud.Row(0).EndsWith("Acid → Acid + Fire") &&
+        Check(hud.Count == 3 && hud.Row(0).EndsWith("Acid \u2192 Acid + Fire") &&
             hud.Row(1) == "2. Character | Armor input +12" && hud.Row(2) == "3. Other choice",
             "offer slot order, limited conditional result and raw descriptor");
-        string row = hud.Row(0);
+        string row = hud.Row(0), block = hud.Text;
         hud.Apply(101, offers, owned);
-        Check(ReferenceEquals(row, hud.Row(0)) && hud.IsFresh(105, 4) && !hud.IsFresh(106, 4),
+        Check(ReferenceEquals(row, hud.Row(0)) && ReferenceEquals(block, hud.Text) && hud.IsFresh(105, 4) && !hud.IsFresh(106, 4),
             "cached rows and monotonic expiry");
         owned[0] = new(5, 7, 8);
         hud.Apply(111, offers, owned);
@@ -27,6 +27,9 @@ internal static class UpgradeOfferTests
         hud.Apply(112, new UpgradeOffer[5], owned);
         Check(hud.Count == 0, "over-limit snapshot is unavailable");
         hud.Apply(113, offers, owned);
+        hud.Apply(113, offers.AsSpan(0, 2), owned);
+        Check(!hud.Text.Contains("Other choice") && SpellHudPresentation.DisplayName(2) == "Necro Whirl",
+            "grouped offers drop removed rows and use the verified public name");
         hud.Clear();
         Check(!hud.IsFresh(113, 0), "closed snapshot is unavailable");
         Console.WriteLine("PASS: bounded and expiring upgrade offers, raw stat inputs and conditional infusion identity.");

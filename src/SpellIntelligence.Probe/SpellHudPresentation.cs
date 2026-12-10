@@ -101,6 +101,7 @@ internal sealed class SpellHudPresentation
     // Use game UI names only for corroborated spell IDs.
     internal static string DisplayName(int type) => type switch
     {
+        2 => "Necro Whirl",
         5 => "Phantom Blades",
         11 => "Chthonic Charge",
         _ => SpellRosterProvider.Label(type)

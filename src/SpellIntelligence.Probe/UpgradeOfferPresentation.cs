@@ -12,6 +12,8 @@ internal sealed class UpgradeOfferPresentation
     private readonly int[] previousElement = new int[Limit];
     private readonly string[] rows = new string[Limit];
     private long tick;
+    private int textCount;
+    internal string Text { get; private set; } = "";
     internal int Count { get; private set; }
 
     internal void Clear() => Count = 0;
@@ -26,6 +28,7 @@ internal sealed class UpgradeOfferPresentation
             Clear();
             return;
         }
+        bool changed = textCount != offers.Length;
         for (int i = 0; i < offers.Length; i++)
         {
             UpgradeOffer offer = offers[i];
@@ -37,8 +40,14 @@ internal sealed class UpgradeOfferPresentation
             {
                 previous[i] = offer;
                 previousElement[i] = element;
+                changed = true;
                 rows[i] = Format(i + 1, offer, element);
             }
+        }
+        if (changed)
+        {
+            Text = string.Join("\n", rows, 0, offers.Length);
+            textCount = offers.Length;
         }
         tick = now;
         Count = offers.Length;
@@ -51,7 +60,7 @@ internal sealed class UpgradeOfferPresentation
         {
             string offered = ElementIntelligence.Name(offer.Identifier);
             return ConditionalInfusion(ownedElement, offer.Identifier) is int next
-                ? $"{slot}. {target} | {offered} → {ElementIntelligence.Name(next)}"
+                ? $"{slot}. {target} | {offered} \u2192 {ElementIntelligence.Name(next)}"
                 : $"{slot}. {target} | Infuse {offered}";
         }
         if (offer.Kind is UpgradeOfferKind.CharacterStat or UpgradeOfferKind.SpellStat &&

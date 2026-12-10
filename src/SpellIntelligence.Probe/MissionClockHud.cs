@@ -9,25 +9,25 @@ namespace SpellIntelligence;
 
 internal sealed class MissionClockHud
 {
-    private static readonly Color Identity = new(0.65f, 0.83f, 0.84f, 1f);
+    private static readonly Color Identity = new(0.78f, 0.93f, 0.95f, 1f);
     private static readonly Color Foreground = new(0.95f, 0.97f, 1f, 1f);
     private GUIStyle? identityStyle, captionStyle, clockStyle;
     private GUIContent? identityLabel, captionLabel, clockLabel;
     private GUIContent[]? detailLabels;
     private GUIContent[]? spellLabels;
-    private readonly string?[] lastDetails = new string?[10];
+    private readonly string?[] lastDetails = new string?[5];
     private readonly string?[] lastSpells = new string?[SpellRosterProvider.Limit + 2];
     private string? lastText;
     private float fontScale;
 
-    public void Draw(string text, CombinedHudPresentation sections, SpellHudPresentation? spells,
+    public bool Draw(string text, CombinedHudPresentation sections, SpellHudPresentation? spells,
         UpgradeOfferPresentation? offers, StartupProfiler? profiler = null)
     {
         profiler?.Mark(PaintStep.DrawEntry);
         Rect safe = Screen.safeArea;
         profiler?.Mark(PaintStep.SafeArea);
         if (!HudLayout.TryCreate(safe.x, Screen.height - safe.yMax, safe.width, safe.height, text.Length, out HudLayout layout))
-            return;
+            return false;
 
         float scale = layout.Scale;
         if (identityStyle is null)
@@ -82,8 +82,7 @@ internal sealed class MissionClockHud
             profiler?.Mark(PaintStep.ClockLabel);
             if (layout.ShowDetails)
                 DrawSections(layout, sections);
-            if (layout.ShowSpells && spells is not null)
-                DrawSpells(layout, spells, offers);
+            return layout.ShowSpells && spells is not null && DrawSpells(layout, spells, offers);
         }
         finally
         {
@@ -96,36 +95,21 @@ internal sealed class MissionClockHud
     {
         detailLabels ??= new GUIContent[]
         {
-            new("Enemy types (observed)"), new(), new(), new(), new(),
-            new("Defense"), new(), new(), new(), new()
+            new("Enemy types (observed)"), new(), new(), new("Defense"), new()
         };
         long now = Stopwatch.GetTimestamp();
-        var crabling = sections.Crabling(now);
-        var fleshCrab = sections.FleshCrab(now);
-        SetLabel(1, crabling.Health);
-        SetLabel(2, crabling.Contact);
-        SetLabel(3, fleshCrab.Health);
-        SetLabel(4, fleshCrab.Contact);
-        SetLabel(6, sections.PlayerHealth);
-        SetLabel(7, sections.PlayerStats);
-        SetLabel(8, sections.ArmorReduction);
-        SetLabel(9, sections.CurrentEhp);
+        SetLabel(1, sections.CrablingText(now));
+        SetLabel(2, sections.FleshCrabText(now));
+        SetLabel(4, sections.DefenseText);
 
-        DrawRow(0, 84, layout, identityStyle!);
-        DrawRow(1, 102, layout, captionStyle!);
-        if (crabling.Contact.Length != 0)
-            DrawRow(2, 118, layout, captionStyle!);
-        DrawRow(3, 134, layout, captionStyle!);
-        if (fleshCrab.Contact.Length != 0)
-            DrawRow(4, 150, layout, captionStyle!);
-        DrawRow(5, 166, layout, identityStyle!);
-        DrawRow(6, 184, layout, captionStyle!);
-        DrawRow(7, 200, layout, captionStyle!);
-        DrawRow(8, 216, layout, captionStyle!);
-        DrawRow(9, 232, layout, captionStyle!);
+        DrawRow(0, 84, layout, identityStyle!, 18);
+        DrawRow(1, 102, layout, captionStyle!, 32);
+        DrawRow(2, 134, layout, captionStyle!, 32);
+        DrawRow(3, 166, layout, identityStyle!, 18);
+        DrawRow(4, 184, layout, captionStyle!, 64);
     }
 
-    private void DrawSpells(HudLayout layout, SpellHudPresentation spells, UpgradeOfferPresentation? offers)
+    private bool DrawSpells(HudLayout layout, SpellHudPresentation spells, UpgradeOfferPresentation? offers)
     {
         if (spellLabels is null)
         {
@@ -137,26 +121,26 @@ internal sealed class MissionClockHud
         if (offers is not null && offers.IsFresh(now, Stopwatch.Frequency * 3 / 4))
         {
             DrawSpellRow(0, 26, "Offers | Raw input / if chosen", layout, identityStyle!);
-            for (int i = 0; i < offers.Count; i++)
-                DrawSpellRow(i + 1, 45 + 16 * i, offers.Row(i), layout, captionStyle!);
-            return;
+            DrawSpellRow(1, 45, offers.Text, layout, captionStyle!, 16 * offers.Count);
+            return true;
         }
         DrawSpellRow(0, 26, "Spells | Stored base Dmg / Rate / Size", layout, identityStyle!);
         if (!spells.IsFresh(now, Stopwatch.Frequency + Stopwatch.Frequency / 2))
         {
             DrawSpellRow(1, 45, "Spell roster unavailable", layout, captionStyle!);
-            return;
+            return false;
         }
         if (spells.Count == 0)
         {
             DrawSpellRow(1, 45, spells.Empty, layout, captionStyle!);
-            return;
+            return false;
         }
         for (int i = 0; i < spells.Count; i++)
             DrawSpellRow(i + 1, 45 + 32 * i, spells.Row(i, now, 5 * Stopwatch.Frequency), layout, captionStyle!, 32);
         if (spells.Configuration.Length != 0)
             DrawSpellRow(SpellRosterProvider.Limit + 1, 47 + 32 * spells.Count,
                 spells.Configuration, layout, captionStyle!);
+        return false;
     }
 
     private void DrawSpellRow(int index, float offset, string value, HudLayout layout, GUIStyle style, int height = 18)
@@ -180,11 +164,11 @@ internal sealed class MissionClockHud
         lastDetails[index] = text;
     }
 
-    private void DrawRow(int index, float offset, HudLayout layout, GUIStyle style)
+    private void DrawRow(int index, float offset, HudLayout layout, GUIStyle style, int height)
     {
         float scale = layout.Scale;
         var bounds = new Rect(layout.X + 12 * scale, layout.Y + offset * scale,
-            HudLayout.DetailWidth * scale, 18 * scale);
+            HudLayout.DetailWidth * scale, height * scale);
         GUI.Label(bounds, detailLabels![index], style);
     }
 }

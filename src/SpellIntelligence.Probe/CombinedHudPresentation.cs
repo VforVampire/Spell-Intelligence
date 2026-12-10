@@ -11,6 +11,9 @@ internal sealed class CombinedHudPresentation
 
     internal (string Health, string Contact) Crabling(long now) => crabling.At(now);
     internal (string Health, string Contact) FleshCrab(long now) => fleshCrab.At(now);
+    internal string CrablingText(long now) => crabling.TextAt(now);
+    internal string FleshCrabText(long now) => fleshCrab.TextAt(now);
+    internal string DefenseText { get; private set; } = "Player HP: --\nArmor: -- | Dodge: --\nArmor-only reduction: --\nArmor-only current EHP: --";
     internal string PlayerHealth { get; private set; } = "Player HP: --";
     internal string PlayerStats { get; private set; } = "Armor: -- | Dodge: --";
     internal string ArmorReduction { get; private set; } = "Armor-only reduction: --";
@@ -34,7 +37,7 @@ internal sealed class CombinedHudPresentation
     private sealed class TypeRow
     {
         private readonly string label, empty;
-        private string? healthText, contactText;
+        private string? healthText, contactText, combined;
         private EnemyObservedRange? hp, contact;
         private string? freshness;
         private long? validBefore;
@@ -57,6 +60,7 @@ internal sealed class CombinedHudPresentation
             string status = row.FreshHpCount <= 0 ? "recent" :
                 row.FreshHpCount < row.HpCount || (nextContact.HasValue && row.FreshContactCount < row.ContactCount)
                     ? "fresh + recent" : "fresh";
+            bool changed = hp != nextHp || freshness != status || contactText is null || contact != nextContact;
             if (hp != nextHp || freshness != status)
             {
                 hp = nextHp;
@@ -68,12 +72,16 @@ internal sealed class CombinedHudPresentation
                 contact = nextContact;
                 contactText = "Source contact: " + (contact is { } value ? Range(value) : "--");
             }
+            if (changed)
+                combined = healthText + "\n" + contactText;
         }
 
         // The paint path only reads cached text. At a deadline it hides the entire affected row
         // until Update can recompute the ranges from surviving identities.
         internal (string Health, string Contact) At(long now) =>
             validBefore > now ? (healthText!, contactText!) : (empty, string.Empty);
+
+        internal string TextAt(long now) => validBefore > now ? combined! : empty;
 
         private static bool ValidRange(EnemyObservedRange? range) => range is { } value &&
             float.IsFinite(value.Minimum) && float.IsFinite(value.Maximum) &&
@@ -85,6 +93,7 @@ internal sealed class CombinedHudPresentation
 
     private void UpdateDefense(DefenseSnapshot defense, bool hasDefense)
     {
+        string oldHealth = PlayerHealth, oldStats = PlayerStats, oldReduction = ArmorReduction, oldEhp = CurrentEhp;
         (float Current, float Maximum)? health = hasDefense ? (defense.Current!.Value, defense.Maximum!.Value) : null;
         if (playerHp != health)
         {
@@ -121,6 +130,9 @@ internal sealed class CombinedHudPresentation
             currentEhp = nextEhp;
             CurrentEhp = "Armor-only current EHP: " + WithUnit(currentEhp, " HP");
         }
+        if (!ReferenceEquals(oldHealth, PlayerHealth) || !ReferenceEquals(oldStats, PlayerStats) ||
+            !ReferenceEquals(oldReduction, ArmorReduction) || !ReferenceEquals(oldEhp, CurrentEhp))
+            DefenseText = $"{PlayerHealth}\n{PlayerStats}\n{ArmorReduction}\n{CurrentEhp}";
     }
 
     private static float? Stat(DefenseValue value) => value.Status == DefenseStatStatus.Valid ? Nonnegative(value.Value) : null;

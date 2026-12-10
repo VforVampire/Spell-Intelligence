@@ -7,6 +7,7 @@ internal sealed class HudDiagnostics
 {
     private readonly DiagnosticBuffer<ClockWork> clock = new(8192);
     private readonly DiagnosticBuffer<PaintWork> paint = new(16384);
+    private readonly TimingHistogram allPaint = new(), ordinaryPaint = new(), offerPaint = new();
     private readonly long origin = Stopwatch.GetTimestamp();
     private readonly DateTimeOffset startUtc = DateTimeOffset.UtcNow;
 
@@ -15,7 +16,13 @@ internal sealed class HudDiagnostics
     public HudDiagnostics(string directory) => this.directory = directory;
 
     public void RecordClock(ClockWork work) => clock.Add(work);
-    public void RecordPaint(PaintWork work) => paint.Add(work);
+    public void RecordPaint(PaintWork work, bool offersVisible = false)
+    {
+        bool steady = allPaint.First.HasValue;
+        allPaint.Record(work.Timestamp, work.Duration, work.Bytes, steady);
+        (offersVisible ? offerPaint : ordinaryPaint).Record(work.Timestamp, work.Duration, work.Bytes, steady);
+        paint.Add(work);
+    }
 
     public void Export(long skipped)
     {
@@ -34,6 +41,14 @@ internal sealed class HudDiagnostics
 
         if (paint.Count > 0)
         {
+            using (StreamWriter summary = Open("paint-full"))
+            {
+                summary.WriteLine(FormattableString.Invariant($"# ticks_per_second={Stopwatch.Frequency},overflow_bin=1001"));
+                summary.WriteLine("cohort,upper_microseconds,count");
+                allPaint.Write(summary, "all");
+                ordinaryPaint.Write(summary, "ordinary");
+                offerPaint.Write(summary, "offers_visible");
+            }
             using StreamWriter writer = Open("paint");
             writer.WriteLine(FormattableString.Invariant($"# start_utc={startUtc:O},total={paint.Total},overwritten={paint.Overwritten}"));
             writer.WriteLine("elapsed_ms,render_ms,allocated_bytes");

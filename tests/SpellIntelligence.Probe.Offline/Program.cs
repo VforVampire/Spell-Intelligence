@@ -81,6 +81,22 @@ CombinedHudTests.Run();
 SpellFoundationTests.RunTests();
 SpellHudTests.Run();
 UpgradeOfferTests.Run();
+var histogram = new TimingHistogram();
+long frequency = System.Diagnostics.Stopwatch.Frequency;
+long boundary = frequency / 4000;
+histogram.Record(11, long.MaxValue, 17, include: false);
+long bytesBefore = GC.GetAllocatedBytesForCurrentThread();
+for (int i = 0; i < 20_000; i++)
+    histogram.Record(12 + i, boundary, 0, include: true);
+Check(GC.GetAllocatedBytesForCurrentThread() == bytesBefore, "histogram steady recording allocates no managed memory");
+histogram.Record(30000, boundary + 1, 4, include: true);
+histogram.Record(30001, frequency, 8, include: true);
+Check(histogram.First == (11L, long.MaxValue, 17L) && histogram.Count == 20002 &&
+    histogram.Bin(250) == 20000 && histogram.Bin(1001) == 1 &&
+    histogram.OverBudget == 2 && histogram.TotalBytes == 12 &&
+    histogram.NonzeroBytes == 2 && histogram.MaximumTicks == frequency,
+    "first use, retained full-session counts, strict budget threshold and overflow bound");
+Console.WriteLine("PASS: bounded full-session timings and independent first-use evidence.");
 
 static void Check(bool ok, string name)
 {

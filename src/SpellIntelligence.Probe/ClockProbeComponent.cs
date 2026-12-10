@@ -258,19 +258,19 @@ public sealed class ClockProbeComponent : MonoBehaviour
 
                 long beforePaint = GC.GetAllocatedBytesForCurrentThread();
                 long paintBegin = Stopwatch.GetTimestamp();
-                hud.Draw(text, sections, spellProbe?.Presentation, spellProbe?.Offers);
+                bool offersVisible = hud.Draw(text, sections, spellProbe?.Presentation, spellProbe?.Offers);
                 diagnostics.RecordPaint(new(paintBegin, Stopwatch.GetTimestamp() - paintBegin,
-                    GC.GetAllocatedBytesForCurrentThread() - beforePaint));
+                    GC.GetAllocatedBytesForCurrentThread() - beforePaint), offersVisible);
                 return;
             }
 
             long before = GC.GetAllocatedBytesForCurrentThread();
             long begin = Stopwatch.GetTimestamp();
             bool detail = profiler!.BeginPaint(repaint, gateBegin, gateEnd, begin);
-            bool returned = false;
+            bool returned = false, profileOffersVisible = false;
             try
             {
-                hud.Draw(text, sections, spellProbe?.Presentation, spellProbe?.Offers, detail ? profiler : null);
+                profileOffersVisible = hud.Draw(text, sections, spellProbe?.Presentation, spellProbe?.Offers, detail ? profiler : null);
                 returned = true;
             }
             finally
@@ -280,7 +280,7 @@ public sealed class ClockProbeComponent : MonoBehaviour
                 if (detail)
                     profiler!.FinishPaint(begin, end, allocated, returned);
                 if (returned)
-                    diagnostics?.RecordPaint(new(begin, end - begin, allocated));
+                    diagnostics?.RecordPaint(new(begin, end - begin, allocated), profileOffersVisible);
             }
         }
         catch (Exception error)

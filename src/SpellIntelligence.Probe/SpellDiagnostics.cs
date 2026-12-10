@@ -17,6 +17,7 @@ internal sealed class SpellDiagnostics
     private readonly string directory;
     private readonly DateTime utc = DateTime.UtcNow;
     private readonly long origin = Stopwatch.GetTimestamp();
+    private readonly TimingHistogram charged = new(), offerCharged = new(), ordinaryCharged = new(), offerWork = new();
     private readonly DiagnosticBuffer<SpellWork> work = new(SampleCapacity);
     private readonly DiagnosticBuffer<OwnedRow> owned = new(SampleCapacity * SpellRosterProvider.Limit);
     private readonly DiagnosticBuffer<StatRow> stats;
@@ -34,7 +35,7 @@ internal sealed class SpellDiagnostics
     }
 
     internal static string? Destination(string root, Func<string, bool> exists) =>
-        exists(Path.Combine(root, Marker)) ? Path.Combine(root, "SI-T026") : null;
+        exists(Path.Combine(root, Marker)) ? Path.Combine(root, "SI-T027") : null;
 
     internal void Record(in SpellWork value, ReadOnlySpan<OwnedSpell> rosterRows, ReadOnlySpan<StoredSpellStat> statRows)
     {
@@ -42,7 +43,17 @@ internal sealed class SpellDiagnostics
         work.Add(value);
         SpellRosterSnapshot snapshot = value.Snapshot;
         if (value.Sampled && snapshot.SceneRun.HasValue)
+        {
+            bool steady = firstActive.HasValue;
             firstActive ??= value;
+            long ticks = value.TotalTicks + value.SharedOwnerTicks;
+            long bytesUsed = value.TotalBytes + value.SharedOwnerBytes;
+            charged.Record(snapshot.Tick, ticks, bytesUsed, steady);
+            bool hasOffers = value.UpgradeOffers > 0;
+            (hasOffers ? offerCharged : ordinaryCharged).Record(snapshot.Tick, ticks, bytesUsed, steady);
+            if (hasOffers)
+                offerWork.Record(snapshot.Tick, value.UpgradeTicks, value.UpgradeBytes, steady);
+        }
         if (snapshot.Status == SpellReadStatus.Available)
             firstValid ??= value;
         if (!firstPopulated.HasValue && rosterRows.Length != 0)
@@ -69,11 +80,18 @@ internal sealed class SpellDiagnostics
 
     internal void Export()
     {
-        string stem = $"si-t026-spell-{utc:yyyyMMdd-HHmmssfff}-{Environment.ProcessId}";
+        string stem = $"si-t027-spell-{utc:yyyyMMdd-HHmmssfff}-{Environment.ProcessId}";
         using var samples = Open(stem + "-work.csv");
         using var roster = Open(stem + "-roster.csv");
         using var stored = Open(stem + "-stored.csv");
         WriteTo(samples, roster, stored);
+        using var summary = Open(stem + "-timing-full.csv");
+        summary.WriteLine(FormattableString.Invariant($"# ticks_per_second={Stopwatch.Frequency},overflow_bin=1001"));
+        summary.WriteLine("cohort,upper_microseconds,count");
+        charged.Write(summary, "charged_all");
+        ordinaryCharged.Write(summary, "charged_zero_offer");
+        offerCharged.Write(summary, "charged_positive_offer");
+        offerWork.Write(summary, "upgrade_positive_offer");
     }
 
     internal void WriteTo(TextWriter samples, TextWriter roster, TextWriter stored)
