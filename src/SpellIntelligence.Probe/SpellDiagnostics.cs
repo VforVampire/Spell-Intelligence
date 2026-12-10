@@ -35,7 +35,7 @@ internal sealed class SpellDiagnostics
     }
 
     internal static string? Destination(string root, Func<string, bool> exists) =>
-        exists(Path.Combine(root, Marker)) ? Path.Combine(root, "SI-T027") : null;
+        exists(Path.Combine(root, Marker)) ? Path.Combine(root, "SI-T029") : null;
 
     internal void Record(in SpellWork value, ReadOnlySpan<OwnedSpell> rosterRows, ReadOnlySpan<StoredSpellStat> statRows)
     {
@@ -78,9 +78,9 @@ internal sealed class SpellDiagnostics
         publicationBytes += GC.GetAllocatedBytesForCurrentThread() - bytes;
     }
 
-    internal void Export()
+    internal void Export(ArmorTransitionObservation? armorTransitions)
     {
-        string stem = $"si-t027-spell-{utc:yyyyMMdd-HHmmssfff}-{Environment.ProcessId}";
+        string stem = $"si-t029-spell-{utc:yyyyMMdd-HHmmssfff}-{Environment.ProcessId}";
         using var samples = Open(stem + "-work.csv");
         using var roster = Open(stem + "-roster.csv");
         using var stored = Open(stem + "-stored.csv");
@@ -92,6 +92,11 @@ internal sealed class SpellDiagnostics
         ordinaryCharged.Write(summary, "charged_zero_offer");
         offerCharged.Write(summary, "charged_positive_offer");
         offerWork.Write(summary, "upgrade_positive_offer");
+        if (armorTransitions is not null)
+        {
+            using var armor = Open(stem + "-armor-transitions.csv");
+            armorTransitions.WriteTo(armor);
+        }
     }
 
     internal void WriteTo(TextWriter samples, TextWriter roster, TextWriter stored)

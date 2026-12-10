@@ -81,6 +81,7 @@ CombinedHudTests.Run();
 SpellFoundationTests.RunTests();
 SpellHudTests.Run();
 UpgradeOfferTests.Run();
+ArmorTransitionTests.Run();
 var histogram = new TimingHistogram();
 long frequency = System.Diagnostics.Stopwatch.Frequency;
 long boundary = frequency / 4000;

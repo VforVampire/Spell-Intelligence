@@ -8,9 +8,11 @@ internal sealed class UnityUpgradeObservation
     internal const string Marker = "si-t026-upgrade-observation";
     internal UpgradeOfferPresentation Presentation { get; } = new();
     internal bool Faulted { get; private set; }
+    internal OfferObservationState State { get; private set; }
 
     internal void Observe(SpellRosterSnapshot roster, RunManager? run, ReadOnlySpan<OwnedSpell> owned)
     {
+        State = OfferObservationState.Unavailable;
         if (Faulted || run is null || roster.Status != SpellReadStatus.Available ||
             roster.SceneRun is not RunIdentity active || roster.Owner is not SpellOwnerKey owner)
         {
@@ -23,19 +25,31 @@ internal sealed class UnityUpgradeObservation
             StoreManager? manager = NetworkSingleton<StoreManager>.Instance;
             if (manager is null || !manager || !Exact<StoreManager>(manager) ||
                 !manager.IsSpawned || !manager.IsOwner || manager.OwnerClientId != owner.Owner ||
-                !UnityDefenseAcquisition.InScene(manager, active.Scene) || !IsOpen(manager))
+                !UnityDefenseAcquisition.InScene(manager, active.Scene))
             {
+                Presentation.Clear();
+                return;
+            }
+            if (!IsOpen(manager))
+            {
+                State = OfferObservationState.NotOpen;
                 Presentation.Clear();
                 return;
             }
 
             StorePanel? panel = manager.storePanel;
             IGameplayPlayerManager? players = run.gameplayPlayerManager;
-            if (panel is null || !panel || !Exact<StorePanel>(panel) || !OpenPanel(panel) ||
+            if (panel is null || !panel || !Exact<StorePanel>(panel) ||
                 !UnityDefenseAcquisition.InScene(panel, active.Scene) || players is null ||
                 manager.gameplayPlayerManager?.Pointer != players.Pointer || panel.playerManager?.Pointer != players.Pointer ||
                 players.TryCast<GameplayPlayerManager>()?.Identities?.Count != 1)
             {
+                Presentation.Clear();
+                return;
+            }
+            if (!OpenPanel(panel))
+            {
+                State = OfferObservationState.NotOpen;
                 Presentation.Clear();
                 return;
             }
@@ -77,6 +91,7 @@ internal sealed class UnityUpgradeObservation
                 }
             }
             Presentation.Apply(roster.Tick, output, owned);
+            State = OfferObservationState.Offers;
         }
         catch (Exception)
         {

@@ -60,7 +60,7 @@ def text(data, pos):
     return data[pos + 4:pos + 4 + length].decode(), aligned(pos + 4 + length)
 
 
-def object_table(data):
+def object_table(data, *, max_objects=50_000):
     version, = struct.unpack_from(">I", data, 8)
     metadata_size, size, start = struct.unpack_from(">IQQ", data, 20)
     if (version != 22 or data[16] != 0 or size != len(data) or not 48 + metadata_size <= start < size):
@@ -79,7 +79,7 @@ def object_table(data):
         i += 23 + (16 if class_id == 114 else 0)
     count, = struct.unpack_from("<I", data, i)
     i += 4
-    if count > 50000:
+    if count > max_objects:
         raise ValueError("unexpected object count")
     objects = {}
     for _ in range(count):

@@ -15,6 +15,7 @@ internal sealed class UpgradeOfferPresentation
     private int textCount;
     internal string Text { get; private set; } = "";
     internal int Count { get; private set; }
+    internal ReadOnlySpan<UpgradeOffer> Observed => previous.AsSpan(0, Count);
 
     internal void Clear() => Count = 0;
 

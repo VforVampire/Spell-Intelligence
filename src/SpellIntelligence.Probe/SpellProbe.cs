@@ -12,6 +12,7 @@ internal sealed class SpellProbe
     private long? previous;
     private bool exportFault;
     private readonly UnityUpgradeObservation? upgrades;
+    private readonly ArmorTransitionObservation? armorTransitions;
     internal UpgradeOfferPresentation? Offers => upgrades?.Presentation;
     internal SpellHudPresentation Presentation { get; } = new();
     internal bool Measuring => diagnostics is not null && !exportFault;
@@ -22,16 +23,22 @@ internal sealed class SpellProbe
         if (observeUpgrades)
             upgrades = new();
         if (directory is not null)
+        {
             diagnostics = new(directory, exportStored);
+            if (observeUpgrades)
+                armorTransitions = new(Stopwatch.Frequency);
+        }
     }
 
     internal bool Take(long now) => !roster.Faulted && cadence.TryTake(now);
 
     internal void Observe(long now, bool take, ClockSnapshot clock, RunIdentity? run, RunManager? receiver,
-        bool shared, SharedDefenseRead sharedRead)
+        bool shared, SharedDefenseRead sharedRead, DefenseSnapshot defense = default)
     {
         RunIdentity? active = clock.Status == ClockStatus.Available ? run : null;
         bool boundary = roster.Boundary(now, clock.Lifecycle, active);
+        if (boundary)
+            armorTransitions?.Clear();
         if (!take)
         {
             if (boundary)
@@ -82,6 +89,8 @@ internal sealed class SpellProbe
         long projected = measure ? Stopwatch.GetTimestamp() : 0;
         long projectedBytes = measure ? GC.GetAllocatedBytesForCurrentThread() : 0;
         upgrades?.Observe(roster.Snapshot, receiver, roster.Rows);
+        if (armorTransitions is not null && upgrades is not null)
+            armorTransitions.Observe(roster.Snapshot, defense, upgrades.State, upgrades.Presentation.Observed);
         if (measure)
         {
             long end = Stopwatch.GetTimestamp(), endBytes = GC.GetAllocatedBytesForCurrentThread();
@@ -111,5 +120,5 @@ internal sealed class SpellProbe
         }
     }
 
-    internal void Export() => diagnostics?.Export();
+    internal void Export() => diagnostics?.Export(armorTransitions);
 }

@@ -166,7 +166,8 @@ public sealed class ClockProbeComponent : MonoBehaviour
         {
             try
             {
-                spellProbe.Observe(now, takeSpell, snapshot, run, receiver, takeDefense, shared);
+                spellProbe.Observe(now, takeSpell, snapshot, run, receiver, takeDefense, shared,
+                    defenseProbe?.Snapshot ?? default);
             }
             catch (Exception error)
             {
