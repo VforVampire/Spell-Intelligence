@@ -121,7 +121,8 @@ internal sealed class MissionClockHud
         if (offers is not null && offers.IsFresh(now, Stopwatch.Frequency * 3 / 4))
         {
             DrawSpellRow(0, 26, "Offers | Raw input / if chosen", layout, identityStyle!);
-            DrawSpellRow(1, 45, offers.Text, layout, captionStyle!, 16 * offers.Count);
+            var (offerText, lines) = offers.Display(now);
+            DrawSpellRow(1, 45, offerText, layout, captionStyle!, 16 * lines);
             return true;
         }
         DrawSpellRow(0, 26, "Spells | Stored base Dmg / Rate / Size", layout, identityStyle!);

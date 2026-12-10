@@ -41,6 +41,7 @@ internal sealed class SpellProbe
             armorTransitions?.Clear();
         if (!take)
         {
+            Offers?.InvalidateProjection(now, defense);
             if (boundary)
             {
                 stored.Clear();
@@ -89,6 +90,7 @@ internal sealed class SpellProbe
         long projected = measure ? Stopwatch.GetTimestamp() : 0;
         long projectedBytes = measure ? GC.GetAllocatedBytesForCurrentThread() : 0;
         upgrades?.Observe(roster.Snapshot, receiver, roster.Rows);
+        Offers?.UpdateProjection(roster.Snapshot, defense);
         if (armorTransitions is not null && upgrades is not null)
             armorTransitions.Observe(roster.Snapshot, defense, upgrades.State, upgrades.Presentation.Observed);
         if (measure)

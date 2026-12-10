@@ -103,6 +103,7 @@ internal sealed class SpellHudPresentation
     {
         2 => "Necro Whirl",
         5 => "Phantom Blades",
+        6 => "Magic Missile",
         11 => "Chthonic Charge",
         _ => SpellRosterProvider.Label(type)
     };

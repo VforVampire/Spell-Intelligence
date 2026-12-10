@@ -35,7 +35,7 @@ internal sealed class SpellDiagnostics
     }
 
     internal static string? Destination(string root, Func<string, bool> exists) =>
-        exists(Path.Combine(root, Marker)) ? Path.Combine(root, "SI-T029") : null;
+        exists(Path.Combine(root, Marker)) ? Path.Combine(root, "SI-T030") : null;
 
     internal void Record(in SpellWork value, ReadOnlySpan<OwnedSpell> rosterRows, ReadOnlySpan<StoredSpellStat> statRows)
     {
@@ -80,7 +80,7 @@ internal sealed class SpellDiagnostics
 
     internal void Export(ArmorTransitionObservation? armorTransitions)
     {
-        string stem = $"si-t029-spell-{utc:yyyyMMdd-HHmmssfff}-{Environment.ProcessId}";
+        string stem = $"si-t030-spell-{utc:yyyyMMdd-HHmmssfff}-{Environment.ProcessId}";
         using var samples = Open(stem + "-work.csv");
         using var roster = Open(stem + "-roster.csv");
         using var stored = Open(stem + "-stored.csv");

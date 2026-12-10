@@ -75,7 +75,7 @@ internal sealed class DefenseSnapshotProvider
         ArmorOnly? isolated = null;
         if (armor is { Status: DefenseStatStatus.Valid, Value: float rating })
         {
-            float m = (1f + 0.007f * rating) / (1f + 0.016f * rating);
+            float m = ArmorMultiplier(rating);
             bool live = Snapshot.Reason == DefenseReason.None && Snapshot.Depletion == DefenseDepletion.Active &&
                 Snapshot.Current > 0;
             isolated = new(m, 1f - m, live ? Ehp(Snapshot.Current, m) : null,
@@ -95,6 +95,8 @@ internal sealed class DefenseSnapshotProvider
 
     private static float? Ehp(float? hp, float multiplier)
         => hp is float value && float.IsFinite(value / multiplier) ? value / multiplier : null;
+
+    internal static float ArmorMultiplier(float rating) => (1f + 0.007f * rating) / (1f + 0.016f * rating);
 
     private static bool Valid(float value) => float.IsFinite(value) && value >= 0;
 }
