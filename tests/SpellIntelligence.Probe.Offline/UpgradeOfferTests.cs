@@ -35,6 +35,7 @@ internal static class UpgradeOfferTests
         CheckArmorProjection();
         CheckSpellEligibility();
         CheckRotatingPresentation();
+        CheckBatchedUpgradeInputs();
         Console.WriteLine("PASS: bounded and expiring upgrade offers, raw stat inputs and conditional infusion identity.");
     }
 
@@ -230,6 +231,42 @@ internal static class UpgradeOfferTests
         Check(hud.Display(103).Text == hud.Text, "mismatched update tick hides projection text");
         hud.Clear();
         Check(hud.Display(103).Lines == 0, "closed panel clears visibility");
+    }
+
+    private static void CheckBatchedUpgradeInputs()
+    {
+        UpgradeOffer[] cards = [new(UpgradeOfferKind.SpellStat, 17, 0, 10),
+            new(UpgradeOfferKind.SpellStat, 17, 0, 15), new(UpgradeOfferKind.SpellStat, 17, 2, 15),
+            new(UpgradeOfferKind.SpellStat, 17, 6, 15)];
+        StoredSpellStat[] stats = [new(0, StoredStatStatus.Available, 138, 0),
+            new(2, StoredStatStatus.Available, .75f, 0)];
+        var roster = new SpellRosterSnapshot(100, 1, new(2, 3), new(1, 2, 3, 4, 5, 6, 7, 8, 9),
+            1, 1, SpellReadStatus.Available);
+        OwnedSpell[] owned = [new(17, 4, 0)];
+        var hud = new UpgradeOfferPresentation();
+        hud.Apply(roster.Tick, cards, owned);
+        hud.UpdateProjection(roster, default, SpellStatBatch.Available, 17, stats);
+        string text = hud.Display(roster.Tick).Text;
+        Check(text.Contains("+13.8 Damage") && text.Contains("+20.7 Damage") &&
+            text.Contains("+0.1125 Cast rate") && !text.Contains("gain +0 Size"), "one batch supports repeated stat cards");
+        hud.UpdateProjection(roster, default, SpellStatBatch.Available, 17, stats);
+        long bytes = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 4096; i++)
+        {
+            hud.Apply(roster.Tick, cards, owned);
+            hud.UpdateProjection(roster, default, SpellStatBatch.Available, 17, stats);
+        }
+        Check(GC.GetAllocatedBytesForCurrentThread() == bytes && hud.ProjectionState == OfferProjectionState.CacheHit &&
+            ReferenceEquals(text, hud.Display(roster.Tick).Text), "stable positive offer allocates no managed text");
+        hud.UpdateProjection(roster, default, SpellStatBatch.Available, 17, [stats[0], stats[0], stats[1]]);
+        text = hud.Display(roster.Tick).Text;
+        Check(!text.Contains("gain +13.8") && text.Contains("+0.1125 Cast rate") &&
+            hud.SpellStatus == (SpellProjectionStatus.InvalidStat | SpellProjectionStatus.Ready),
+            "a duplicate invalidates only that stat");
+        hud.UpdateProjection(roster, default, SpellStatBatch.Available, 17, [stats[0], stats[1], default]);
+        Check(hud.ProjectionState == OfferProjectionState.Ineligible &&
+            !hud.Display(roster.Tick).Text.Contains("Conditional stat gain"),
+            "unreadable identifier fails the entire batch");
     }
 
     private static void Check(bool value, string message)

@@ -61,7 +61,70 @@ internal static class SpellHudTests
             !narrow.ShowSpells, "small display prioritizes the accepted left panels");
         Check(ElementIntelligence.Name(99) == "Unknown" && ElementIntelligence.ConfigurationLine(99) == "" &&
             ElementIntelligence.ConfigurationLine(16) == "Infusion config | Corruption x2.625", "element fallback and pinned factor");
+        CheckRecordedShares();
         Console.WriteLine("PASS: spell HUD ownership, independent stored detail freshness and compact layout.");
+    }
+
+    private static void CheckRecordedShares()
+    {
+        long second = System.Diagnostics.Stopwatch.Frequency;
+        var hud = new SpellHudPresentation();
+        var owner = new SpellOwnerKey(11, 12, 13, 0, 21, 22, 23, 14, 24);
+        var snapshot = new SpellRosterSnapshot(5 * second, 1, new(4, 7), owner, 2, 1, SpellReadStatus.Available);
+        OwnedSpell[] spells = [new(17, 4, 0), new(24, 2, 0)];
+        StoredSpellStat[] values = [new(0, StoredStatStatus.Available, 138, 0)];
+        hud.Apply(snapshot, spells, SpellStatBatch.Available, 17, values, 0);
+        Check(hud.Header(snapshot.Tick).Contains("Share n/a") &&
+            hud.Row(0, snapshot.Tick, 0).EndsWith("Recorded dmg 0"), "missing spell cannot shrink denominator");
+        snapshot = snapshot with { Tick = 6 * second };
+        hud.Apply(snapshot, spells, SpellStatBatch.Available, 24, values, 0);
+        Check(hud.Header(snapshot.Tick).Contains("Zero total") &&
+            hud.Row(1, snapshot.Tick, second).StartsWith("Wicked Buzzsaw"), "zero total and build-matched name");
+        hud.Apply(snapshot, spells, SpellStatBatch.Available, 17, values, 25879);
+        Check(hud.Row(0, snapshot.Tick, second).EndsWith("Recorded dmg 25.9k (~100%)") &&
+            hud.Row(1, snapshot.Tick, second).EndsWith("Recorded dmg 0 (~0%)"),
+            "qualified zero counts in a nonzero total");
+        hud.Apply(snapshot with { Tick = snapshot.Tick + 1 }, spells, SpellStatBatch.Available, 17, values, 25693.14f);
+        Check(hud.RecordedDamageDelta == (double)25693.14f - 25879, "signed decline is retained");
+        hud.Apply(snapshot with { Tick = snapshot.Tick + 2 }, spells, SpellStatBatch.Available, 17, values, 33507.434f);
+        string display = hud.Row(0, snapshot.Tick + 2, second);
+        hud.Apply(snapshot with { Tick = snapshot.Tick + 3 }, spells, SpellStatBatch.Available, 17, values, 33508);
+        Check(ReferenceEquals(display, hud.Row(0, snapshot.Tick + 3, second)) && display.Contains("33.5k"),
+            "unchanged formatted counter and share reuse text");
+        hud.Apply(snapshot with { Tick = snapshot.Tick + 4 }, spells, SpellStatBatch.Available, 24, values, 386);
+        hud.Apply(snapshot with { Tick = snapshot.Tick + 5 }, spells, SpellStatBatch.Available, 24, values, 385.504f);
+        Check(hud.RecordedDamageDelta == (double)385.504f - 386 &&
+            hud.Row(1, snapshot.Tick + 5, second).Contains("(~1.1%)"), "second decline and approximate share");
+        string shared = hud.Row(1, snapshot.Tick + 5, 5 * second);
+        long bytes = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 4096; i++)
+            hud.Apply(snapshot with { Tick = snapshot.Tick + 5 }, spells, SpellStatBatch.Available, 24, values, 385.504f);
+        Check(GC.GetAllocatedBytesForCurrentThread() == bytes, "unchanged share and total allocate no text");
+        string expired = hud.Row(1, snapshot.Tick + 3 * second + 6, 5 * second);
+        Check(shared != expired && expired.EndsWith("Recorded dmg 385.5") &&
+            hud.Header(snapshot.Tick + 3 * second + 6).Contains("Share n/a"), "shares expire at paint independently of totals");
+
+        long next = snapshot.Tick + 2 * second + 4;
+        hud.Apply(snapshot with { Tick = next }, spells, SpellStatBatch.Available, 24, values, 400);
+        Check(hud.Header(next).Contains("Share n/a"), "fresh samples exceeding skew cannot be compared");
+        hud.Apply(snapshot with { Tick = next, Owner = owner with { Stats = 999 } }, spells,
+            SpellStatBatch.Available, 17, values, 10);
+        Check(hud.RecordedDamageDelta is null && hud.Header(next).Contains("Share n/a"),
+            "owner change invalidates prior counters");
+        var current = snapshot with { Tick = next, Owner = owner with { Stats = 999 }, Revision = 2 };
+        hud.Apply(current, spells, SpellStatBatch.Available, 24, values, 20);
+        Check(hud.Header(next).Contains("Share n/a"), "new roster revision requires a full resample");
+        hud.Apply(current, spells, SpellStatBatch.Available, 17, values, 10);
+        Check(hud.Header(next).Contains("~Recorded share"), "both compatible counters qualify");
+        hud.Apply(current, spells, SpellStatBatch.Available, 24, values, float.PositiveInfinity);
+        Check(hud.Header(next).Contains("Share n/a") && !hud.Row(1, next, second).Contains("Recorded dmg"),
+            "unavailable current counter clears its slot and denominator");
+        hud.Apply(current, spells, SpellStatBatch.Available, 24, values, 20);
+        spells[0] = spells[0] with { Level = 5 };
+        hud.Apply(current, spells, SpellStatBatch.Available, 24, values, 20);
+        Check(hud.Header(next).Contains("Share n/a"), "changed spell level invalidates held sample");
+        hud.Clear();
+        Check(hud.Count == 0 && hud.RecordedDamageDelta is null, "run exit clears analytics");
     }
 
     private static void Check(bool value, string message)

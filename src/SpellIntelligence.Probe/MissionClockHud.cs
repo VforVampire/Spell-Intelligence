@@ -125,7 +125,7 @@ internal sealed class MissionClockHud
             DrawSpellRow(1, 45, offerText, layout, captionStyle!, 16 * lines, layout.OfferOffset);
             return true;
         }
-        DrawSpellRow(0, 26, "Spells | Stored base Dmg / Rate / Size", layout, identityStyle!);
+        DrawSpellRow(0, 26, spells.Header(now), layout, identityStyle!);
         if (!spells.IsFresh(now, Stopwatch.Frequency + Stopwatch.Frequency / 2))
         {
             DrawSpellRow(1, 45, "Spell roster unavailable", layout, captionStyle!);

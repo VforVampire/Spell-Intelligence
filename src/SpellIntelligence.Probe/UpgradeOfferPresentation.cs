@@ -28,6 +28,7 @@ internal sealed class UpgradeOfferPresentation
     private long defenseTick;
     private bool showProjection, showSpell;
     private bool hasDefenseOffer;
+    private uint spellOfferSlots;
     internal uint SpellTargets { get; private set; }
     internal SpellProjectionStatus SpellStatus { get; private set; }
     internal OfferProjectionState ProjectionState { get; private set; }
@@ -78,12 +79,16 @@ internal sealed class UpgradeOfferPresentation
             projection = default;
             Array.Clear(variants);
             hasDefenseOffer = false;
-            SpellTargets = 0;
-            foreach (UpgradeOffer offer in offers)
+            SpellTargets = spellOfferSlots = 0;
+            for (int i = 0; i < offers.Length; i++)
             {
+                UpgradeOffer offer = offers[i];
                 hasDefenseOffer |= ArmorProjection.Supports(offer) || MaxHealthProjection.Supports(offer);
                 if (SpellUpgradeContribution.Supports(offer))
+                {
                     SpellTargets |= 1u << offer.Spell;
+                    spellOfferSlots |= 1u << i;
+                }
             }
         }
         showProjection = showSpell = false;
@@ -114,18 +119,24 @@ internal sealed class UpgradeOfferPresentation
         {
             bool available = roster.Status == SpellReadStatus.Available && roster.Owner.HasValue &&
                 roster.SceneRun.HasValue && status == SpellStatBatch.Available;
+            Span<float> bases = stackalloc float[SpellUpgradeContribution.BaseSlots];
+            if (available && type is int selected && SpellRosterProvider.IsKnownType(selected) && (SpellTargets & (1u << selected)) != 0)
+                SpellUpgradeContribution.ReadBases(stats, bases);
+            else
+                bases.Fill(float.NaN);
+
             for (int i = 0; i < Count; i++)
             {
-                UpgradeOffer offer = previous[i];
-                if (!SpellUpgradeContribution.Supports(offer))
+                if ((spellOfferSlots & (1u << i)) == 0)
                     continue;
+                UpgradeOffer offer = previous[i];
                 if (!available)
                     SpellStatus |= SpellProjectionStatus.BatchUnavailable;
                 else if (type != offer.Spell)
                     SpellStatus |= SpellProjectionStatus.OtherTarget;
-                else if (SpellUpgradeContribution.Calculate(offer, status, type, stats) is double gain)
+                else if (!float.IsNaN(bases[offer.Identifier]))
                 {
-                    gains[i] = gain;
+                    gains[i] = SpellUpgradeContribution.Gain(bases[offer.Identifier], offer.Amount);
                     variant = Math.Min(variant, i);
                     SpellStatus |= SpellProjectionStatus.Ready;
                 }
@@ -169,7 +180,7 @@ internal sealed class UpgradeOfferPresentation
                         $"{rows[i]}\n   Conditional stat gain +{gains[i]:G5} {stat}");
                     spellLines++;
                 }
-                else if (SpellUpgradeContribution.Supports(previous[i]))
+                else if ((spellOfferSlots & (1u << i)) != 0)
                 {
                     spellBlocks[i] += "\n   Conditional gain unavailable";
                     spellLines++;

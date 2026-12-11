@@ -121,7 +121,7 @@ internal sealed class SpellProbe
                 splitOffer ? Offers!.ProjectionRefreshed : null,
                 splitOffer ? Offers!.ProjectionState : null,
                 splitOffer ? Offers!.DefenseStatus : null,
-                splitOffer ? Offers!.SpellStatus : null, stored.RecordedDamage), stageB);
+                splitOffer ? Offers!.SpellStatus : null, stored.RecordedDamage, Presentation.RecordedDamageDelta), stageB);
             previous = now;
         }
     }

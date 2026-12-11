@@ -1,0 +1,37 @@
+# SI-TR-035 | Recorded damage analytics and positive-offer cost
+
+**REVIEW, offline.** Assembly 0.25.0.0 targets Steam build 27205166 and is based on accepted commit `827d395fd2d711a8c63dca071940d8f39bbff3cb`. The existing Stage B counter acquisition, bound receiver, ownership checks and fault isolation are unchanged. Automatic effective spell statistics remain unresolved.
+
+## Recorded damage and observed share
+
+Build 27205166 historical visual evidence in SI-T034 identifies spell type 24 (Sawblade) as Wicked Buzzsaw. The new HUD uses that name and renders recorded damage with at most one decimal and compact k/M/B/T units. For example, the previously observed 33,507.434 formats as 33.5k and 385.504 as 385.5. Unity-independent formatting tests exercise quantization and text reuse. Text is retained when the quantized total or share is unchanged. The raw Single value still enters the denominator and CSV.
+
+**DERIVED, approximate.** For at least two owned spells, the displayed share for spell i is 100 × its sampled recorded total / the sum of all currently owned sampled totals. Sum and division use Double. Percentages are independently rounded to one decimal, so they can sum to slightly above or below 100%. This is a share of game-recorded counters from potentially different acquisition times. It is neither a simultaneous measurement nor a measure of actual HP removed. Ownership, run, scene and roster revision already define the shared presentation context. Changes in a slot's observed spell, level or element invalidate that slot's retained detail until a fresh sample. Every current slot must have a valid nonnegative total, be at most three seconds old and lie within two seconds of the other samples. A missing, stale, invalid or over-skewed member makes the entire comparison unavailable. Zero participates in a nonzero denominator. An all-zero roster explicitly shows Zero total. Individual recorded totals retain their existing independent detail lifetime. A paint-time check suppresses expired shares even between samples. The existing HUD label calls are reused.
+
+## Continuity and rates
+
+**OBSERVED and DERIVED from SI-T034.** Talon Slash changed from 25879 to 25693.14 (display-level signed delta -185.86) at level 4. Wicked Buzzsaw changed from 386 to 385.504 (delta -0.496) at level 2. The evidence replay retains raw decimal values, signed differences and both sample ticks. A negative observation alone does not explain whether game accounting changed, an attributes object was replaced or some other discontinuity occurred.
+
+The candidate adds a signed diagnostic delta between recent ordered observations for the same current slot within a compatible presentation context. Missing or invalid observations, slot changes, lifecycle/context changes or expired prior samples break that comparison. Zero and negative deltas are retained. The delta is an observed arithmetic difference and preserves the Single precision of its source values. The runtime CSV retains raw totals independently of delta availability. A selected native attributes pointer is rechecked within the existing Stage B batch, but no validated persistent object identity spans batches. The present Stopwatch freshness bound supplies wall-clock age. It does not establish a combat-active or native DPS time basis through pause and scheduling. Rolling rates remain deferred. The candidate maintains no rate window or DPS estimate.
+
+## Positive-offer replay and managed work reduction
+
+The accepted SI-T034 archive `07765e6ded5bdd68574765df22e9eb744acc0c800a9723af4461a1738ca9c71c` retained all 58 steady positive-offer samples. Its nearest rank is 56, which corresponds to the third-largest sample. The first positive sample followed initial active acquisition and remains in that cohort. The replay independently verifies all seven histogram cohorts, positive-offer partition and the three largest samples. Results below are historical observations for 0.24.0.0.
+
+| Charged | Upgrade block | Offer read | Raw presentation | Projection | Upgrade residual | Projection state |
+| ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 12.2375 ms | 12.0648 ms | 4.7002 ms | 1.8675 ms | 5.2818 ms | 0.2153 ms | Refreshed |
+| 1.3933 ms | 1.3217 ms | 0.0211 ms | 0.0006 ms | 1.2923 ms | 0.0077 ms | CacheHit |
+| 0.4277 ms | 0.3508 ms | 0.2874 ms | 0.0611 ms | 0.0002 ms | 0.0021 ms | NoSupportedOffer |
+
+The expensive cache-hit projection interval recorded 3,672 allocated bytes despite no projection refresh. Stage B in that row was 0.0234 ms and spell presentation was 0.0010 ms with zero presentation allocation. The phase boundaries cannot identify the underlying allocation site or distinguish cold runtime overhead from intervening scheduling. The NoSupportedOffer observation was concentrated in native offer read. The exact cause remains unresolved. These records do not attribute the historical failure to the damage counter.
+
+The projection path now classifies supported card slots when the observed descriptors change. The ordinary observer keeps its existing coherent native reads and post-read pointer gates. For a current eligible Stage B target, the managed calculation checks the bounded primitive rows once. Multiple eligible cards reuse that validated basis even when they target the same stat at different rarities. An unreadable identifier still invalidates the entire spell projection batch. Duplicates, invalid modes and values still invalidate the corresponding stat. Native offer timing, Stage B, spell presentation and projection boundaries are preserved. Cached projection text still depends on current validated inputs. Armor and Max HP evaluation, invalidation and conditional spell arithmetic remain in place. The steady repeated positive-offer fixture reuses text and records zero managed bytes in a warm offline loop. This is structural and offline evidence. It does not establish a runtime p95 recovery.
+
+Reproduce the historical analysis with `python -B evidence/replay_si_t034.py SI_T034_RUNTIME_ARCHIVE`. The package includes focused tests, deterministic artifact identities and a complete manifest. Existing independent first-use records, allocation and phase attribution, complete sampled histograms and raw-buffer loss accounting remain in scope.
+
+## Consolidated runtime proposal
+
+With separate approval, use the established inventory and rollback controls for one normal multi-spell solo mission. Observe naturally acquired spells and compare compact recorded totals against native Total Damage where timing permits. Capture approximate shares with both timestamps, explicit missing or expired shares, and normal menu/exit clearing. Check the Wicked Buzzsaw name and right-edge conditional projections, and retain any naturally observed signed declines without assigning a cause. Do not force any card, fault or counter change.
+
+Recompute nearest-rank p95 from complete sampled histograms for aggregate charged acquisition, charged positive-offer acquisition and HUD paint against each 0.25 ms gate. Keep first positive offers in their existing cohort where applicable. Report first-use separately as well as refresh versus cache-hit costs, allocation, stage attribution and residuals. Include the analytic work inside spell presentation. Between-sample invalidation and diagnostic publication retain their separate measurement boundaries. Preserve any historical failure and unexplained slow cache hit. This review contains no SI-T035 runtime performance result.

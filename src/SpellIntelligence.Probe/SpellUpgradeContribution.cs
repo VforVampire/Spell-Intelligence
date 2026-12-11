@@ -21,25 +21,43 @@ internal static class SpellUpgradeContribution
         };
     }
 
+    // The admitted reducer identifiers are 0, 1, 2 and 4.
+    internal const int BaseSlots = 5;
+
+    internal static void ReadBases(ReadOnlySpan<StoredSpellStat> stats, Span<float> bases)
+    {
+        bases.Fill(float.NaN);
+        if (stats.Length > SpellStoredStats.Limit)
+            return;
+
+        uint seen = 0;
+        foreach (ref readonly StoredSpellStat row in stats)
+        {
+            // A missing identifier leaves the batch unable to rule out ambiguity.
+            if (row.Id is not int id)
+            {
+                bases.Fill(float.NaN);
+                return;
+            }
+            if (id is not (0 or 1 or 2 or 4))
+                continue;
+
+            uint bit = 1u << id;
+            bases[id] = (seen & bit) == 0 && !row.DuplicateIdentifier && row.Status == StoredStatStatus.Available &&
+                row.Mode == 0 && row.Base is float number && float.IsFinite(number) && number >= 0 ? number : float.NaN;
+            seen |= bit;
+        }
+    }
+
     internal static double? Calculate(UpgradeOffer offer, SpellStatBatch status, int? type,
         ReadOnlySpan<StoredSpellStat> stats)
     {
-        if (!Supports(offer) || status != SpellStatBatch.Available || type != offer.Spell ||
-            stats.Length > SpellStoredStats.Limit)
+        if (!Supports(offer) || status != SpellStatBatch.Available || type != offer.Spell)
             return null;
-        double? gain = null;
-        foreach (ref readonly StoredSpellStat row in stats)
-        {
-            // A missing identifier leaves the batch unable to rule out an ambiguous target row.
-            if (!row.Id.HasValue)
-                return null;
-            if (row.Id != offer.Identifier)
-                continue;
-            if (gain.HasValue || row.DuplicateIdentifier || row.Status != StoredStatStatus.Available ||
-                row.Mode != 0 || row.Base is not float number || !float.IsFinite(number) || number < 0)
-                return null;
-            gain = (double)number * offer.Amount / 100;
-        }
-        return gain;
+        Span<float> bases = stackalloc float[BaseSlots];
+        ReadBases(stats, bases);
+        return float.IsNaN(bases[offer.Identifier]) ? null : Gain(bases[offer.Identifier], offer.Amount);
     }
+
+    internal static double Gain(float basis, float amount) => (double)basis * amount / 100;
 }
