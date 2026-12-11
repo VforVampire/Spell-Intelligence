@@ -5,6 +5,8 @@ namespace SpellIntelligence;
 
 internal enum UpgradeOfferKind { Unsupported, CharacterStat, SpellStat, Infusion }
 internal enum OfferProjectionState { NoSupportedOffer, Ineligible, CacheHit, Refreshed }
+[Flags]
+internal enum SpellProjectionStatus { NoSupportedOffer = 0, BatchUnavailable = 1, OtherTarget = 2, InvalidStat = 4, Ready = 8 }
 internal readonly record struct UpgradeOffer(UpgradeOfferKind Kind, int Spell, int Identifier, float Amount);
 
 internal sealed class UpgradeOfferPresentation
@@ -15,15 +17,19 @@ internal sealed class UpgradeOfferPresentation
     private readonly string[] rows = new string[Limit];
     private readonly string[] blocks = new string[Limit];
     private readonly string[] spellBlocks = new string[Limit];
-    private readonly double[] previousGains = new double[Limit];
+    // One variant per first successful card slot, plus one for no usable spell gain.
+    private readonly UpgradeOfferPresentationCache[] variants = new UpgradeOfferPresentationCache[Limit + 1];
+    private readonly double[] previousGains = new double[(Limit + 1) * Limit];
     private long tick;
     private int textCount;
     private static readonly long DefenseMaxAge = Stopwatch.Frequency + Stopwatch.Frequency / 4;
     private UpgradeOfferPresentationCache projection;
     private SpellRosterSnapshot projectionRoster;
     private long defenseTick;
-    private bool showProjection;
-    private bool hasDefenseOffer, hasSpellOffer;
+    private bool showProjection, showSpell;
+    private bool hasDefenseOffer;
+    internal uint SpellTargets { get; private set; }
+    internal SpellProjectionStatus SpellStatus { get; private set; }
     internal OfferProjectionState ProjectionState { get; private set; }
     internal bool ProjectionRefreshed => ProjectionState == OfferProjectionState.Refreshed;
     internal DefenseProjectionStatus DefenseStatus { get; private set; }
@@ -34,7 +40,8 @@ internal sealed class UpgradeOfferPresentation
     internal void Clear()
     {
         Count = 0;
-        showProjection = false;
+        showProjection = showSpell = false;
+        SpellStatus = SpellProjectionStatus.NoSupportedOffer;
     }
 
     internal bool IsFresh(long now, long age) => Count > 0 && now >= tick && now - tick <= age;
@@ -69,15 +76,17 @@ internal sealed class UpgradeOfferPresentation
             Text = string.Join("\n", rows, 0, offers.Length);
             textCount = offers.Length;
             projection = default;
-            Array.Fill(previousGains, double.NaN);
-            hasDefenseOffer = hasSpellOffer = false;
+            Array.Clear(variants);
+            hasDefenseOffer = false;
+            SpellTargets = 0;
             foreach (UpgradeOffer offer in offers)
             {
                 hasDefenseOffer |= ArmorProjection.Supports(offer) || MaxHealthProjection.Supports(offer);
-                hasSpellOffer |= SpellUpgradeContribution.Supports(offer);
+                if (SpellUpgradeContribution.Supports(offer))
+                    SpellTargets |= 1u << offer.Spell;
             }
         }
-        showProjection = false;
+        showProjection = showSpell = false;
         tick = now;
         Count = offers.Length;
     }
@@ -85,10 +94,11 @@ internal sealed class UpgradeOfferPresentation
     internal void UpdateProjection(in SpellRosterSnapshot roster, in DefenseSnapshot defense,
         SpellStatBatch status = SpellStatBatch.Disabled, int? type = null, ReadOnlySpan<StoredSpellStat> stats = default)
     {
-        showProjection = false;
+        showProjection = showSpell = false;
+        SpellStatus = SpellProjectionStatus.NoSupportedOffer;
         ProjectionState = OfferProjectionState.NoSupportedOffer;
         DefenseStatus = DefenseProjectionStatus.NoSupportedOffer;
-        if (Count == 0 || tick != roster.Tick || (!hasDefenseOffer && !hasSpellOffer))
+        if (Count == 0 || tick != roster.Tick || (!hasDefenseOffer && SpellTargets == 0))
             return;
         ProjectionState = OfferProjectionState.Ineligible;
         ArmorProjectionInput? input = null;
@@ -99,59 +109,82 @@ internal sealed class UpgradeOfferPresentation
         }
         Span<double> gains = stackalloc double[Limit];
         gains.Fill(double.NaN);
-        bool hasGain = false;
-        if (hasSpellOffer && roster.Status == SpellReadStatus.Available && roster.Owner.HasValue && roster.SceneRun.HasValue)
+        int variant = Limit;
+        if (SpellTargets != 0)
         {
+            bool available = roster.Status == SpellReadStatus.Available && roster.Owner.HasValue &&
+                roster.SceneRun.HasValue && status == SpellStatBatch.Available;
             for (int i = 0; i < Count; i++)
-                if (SpellUpgradeContribution.Calculate(previous[i], status, type, stats) is double gain)
+            {
+                UpgradeOffer offer = previous[i];
+                if (!SpellUpgradeContribution.Supports(offer))
+                    continue;
+                if (!available)
+                    SpellStatus |= SpellProjectionStatus.BatchUnavailable;
+                else if (type != offer.Spell)
+                    SpellStatus |= SpellProjectionStatus.OtherTarget;
+                else if (SpellUpgradeContribution.Calculate(offer, status, type, stats) is double gain)
                 {
                     gains[i] = gain;
-                    hasGain = true;
+                    variant = Math.Min(variant, i);
+                    SpellStatus |= SpellProjectionStatus.Ready;
                 }
+                else
+                    SpellStatus |= SpellProjectionStatus.InvalidStat;
+            }
         }
-        if (projection.Input != input || !System.MemoryExtensions.SequenceEqual(gains, previousGains.AsSpan()))
+        bool hasGain = variant != Limit;
+        ref UpgradeOfferPresentationCache cached = ref variants[variant];
+        Span<double> cachedGains = previousGains.AsSpan(variant * Limit, Limit);
+        bool refresh = !cached.Initialized || cached.Input != input || !System.MemoryExtensions.SequenceEqual(gains, cachedGains);
+        if (refresh)
         {
-            gains.CopyTo(previousGains);
-            RefreshProjection(input, gains, hasGain);
-            if (projection.Text is not null || projection.SpellText is not null)
-                ProjectionState = OfferProjectionState.Refreshed;
+            gains.CopyTo(cachedGains);
+            cached = BuildProjection(input, gains, hasGain);
         }
-        else if (projection.Text is not null || projection.SpellText is not null)
-            ProjectionState = OfferProjectionState.CacheHit;
+        projection = cached;
+        if (projection.Text is not null || hasGain)
+            ProjectionState = refresh ? OfferProjectionState.Refreshed : OfferProjectionState.CacheHit;
         if (input.HasValue && projection.Text is null)
             DefenseStatus = DefenseProjectionStatus.InvalidArithmetic;
         projectionRoster = roster;
         defenseTick = defense.Tick;
         showProjection = projection.Text is not null;
+        showSpell = projection.SpellText is not null;
     }
 
-    private void RefreshProjection(ArmorProjectionInput? defense, ReadOnlySpan<double> gains, bool hasGain)
+    private UpgradeOfferPresentationCache BuildProjection(ArmorProjectionInput? defense, ReadOnlySpan<double> gains, bool hasGain)
     {
         const string spellAssumption = "Base and other inputs fixed.";
         int spellLines = Count;
-        if (hasGain)
+        if (SpellTargets != 0)
         {
             for (int i = 0; i < Count; i++)
             {
                 spellBlocks[i] = rows[i];
                 if (!double.IsNaN(gains[i]))
                 {
-                    string stat = previous[i].Identifier == 0 ? "Damage" : "Cast rate";
+                    string stat = StatName(previous[i].Identifier);
                     spellBlocks[i] = string.Create(CultureInfo.InvariantCulture,
                         $"{rows[i]}\n   Conditional stat gain +{gains[i]:G5} {stat}");
                     spellLines++;
                 }
+                else if (SpellUpgradeContribution.Supports(previous[i]))
+                {
+                    spellBlocks[i] += "\n   Conditional gain unavailable";
+                    spellLines++;
+                }
             }
         }
-        string? spellText = hasGain ? string.Join("\n", spellBlocks, 0, Count) +
-            "\nNo override. " + spellAssumption : null;
+        string? spellText = SpellTargets == 0 ? null : string.Join("\n", spellBlocks, 0, Count) +
+            (hasGain ? "\nNo override. " + spellAssumption : "");
         string? text = null;
         int lines = spellLines;
         if (defense is ArmorProjectionInput input)
         {
             for (int i = 0; i < Count; i++)
             {
-                blocks[i] = hasGain ? spellBlocks[i] : rows[i];
+                blocks[i] = spellText is not null ? spellBlocks[i] : rows[i];
                 if (MaxHealthProjection.Calculate(input.Armor, input.MaximumHp, previous[i]) is MaxHealthProjection hp)
                 {
                     blocks[i] = string.Create(CultureInfo.InvariantCulture,
@@ -170,7 +203,7 @@ internal sealed class UpgradeOfferPresentation
                     "\nNo override. Other stat inputs fixed.\nArmor holds HP fixed. No healing forecast." +
                     (hasGain ? "\n" + spellAssumption : "");
         }
-        projection = new(defense, text, lines + (hasGain ? 3 : 2), spellText, spellLines + 1);
+        return new(defense, text, lines + (hasGain ? 3 : 2), spellText, spellLines + (hasGain ? 1 : 0), true);
     }
 
     internal void InvalidateProjection(long now, in DefenseSnapshot defense)
@@ -185,11 +218,11 @@ internal sealed class UpgradeOfferPresentation
         if (Count != 0 && showProjection && now >= defenseTick && now - defenseTick <= DefenseMaxAge &&
             projection.Text is string text)
             return (text, projection.Lines);
-        return Count != 0 && projection.SpellText is string spell ? (spell, projection.SpellLines) : (Text, Count);
+        return Count != 0 && showSpell && projection.SpellText is string spell ? (spell, projection.SpellLines) : (Text, Count);
     }
 
     private readonly record struct UpgradeOfferPresentationCache(ArmorProjectionInput? Input, string? Text, int Lines,
-        string? SpellText, int SpellLines);
+        string? SpellText, int SpellLines, bool Initialized);
 
     private static string Format(int slot, UpgradeOffer offer, int ownedElement)
     {
@@ -204,17 +237,19 @@ internal sealed class UpgradeOfferPresentation
         if (offer.Kind is UpgradeOfferKind.CharacterStat or UpgradeOfferKind.SpellStat &&
             float.IsFinite(offer.Amount) && SpellStoredStats.IsKnownIdentifier(offer.Identifier))
         {
-            string stat = offer.Identifier switch
-            {
-                0 => "Damage", 2 => "Cast rate", 6 => "Size", 7 => "Move Speed", 8 => "Max HP",
-                9 => "Luck", 12 => "Critical Chance",
-                14 => "Armor", 15 => "Dodge", 16 => "Health Regeneration",
-                _ => $"Stat {offer.Identifier}"
-            };
+            string stat = StatName(offer.Identifier);
             return string.Create(CultureInfo.InvariantCulture, $"{slot}. {target} | {stat} input {offer.Amount:+0.###;-0.###;0}");
         }
         return $"{slot}. Other choice";
     }
+
+    private static string StatName(int id) => id switch
+    {
+        0 => "Damage", 1 => "Range", 2 => "Cast rate", 4 => "Lifetime", 6 => "Size",
+        7 => "Move Speed", 8 => "Max HP", 9 => "Luck", 12 => "Critical Chance",
+        13 => "Critical Damage", 14 => "Armor", 15 => "Dodge", 16 => "Health Regeneration",
+        _ => $"Stat {id}"
+    };
 
     // Scope the counterfactual to the chosen core infusion and the current owned element.
     // The observed choice supplies applicability. Combined states have no inferred result.

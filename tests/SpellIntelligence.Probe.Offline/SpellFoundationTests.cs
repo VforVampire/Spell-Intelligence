@@ -165,6 +165,29 @@ internal static class SpellFoundationTests
         provider.Sample(40, 3, Run, Owner, ref roster);
         all.Sample(provider.Snapshot, provider.Rows, ref available);
         Check(all.Status == SpellStatBatch.NoRepresentative && available.Lookups == 27, "empty roster performs no lookup");
+
+        var rotating = new SpellStoredStats();
+        var counted = new Stats([new(0, 1, 0)]);
+        var four = new Roster([new(0, 1, 0), new(2, 1, 0), new(5, 1, 0), new(17, 1, 0)]);
+        uint targets = (1u << 5) | (1u << 17);
+        int[] sequence = [5, 0, 17, 2, 5, 5, 17, 17];
+        for (int i = 0; i < sequence.Length; i++)
+        {
+            provider.Sample(50 + i, 3, Run, Owner, ref four);
+            rotating.Sample(provider.Snapshot, provider.Rows, ref counted, targets);
+            Check(rotating.Type == sequence[i] && counted.Lookups == i + 1, "one lookup with fair target and ordinary rotation");
+        }
+        rotating.Sample(provider.Snapshot, provider.Rows, ref counted, 1u << 17);
+        Check(rotating.Type == 17, "updated offer set can prioritize a different owned target");
+        rotating.Sample(provider.Snapshot, provider.Rows, ref counted, 1u << 5);
+        Check(rotating.Type == 0, "offer changes cannot steal the reserved ordinary sample");
+        rotating.Sample(provider.Snapshot, provider.Rows, ref counted, 1u << 26);
+        Check(rotating.Type == 2, "unowned target cannot select a receiver");
+        rotating.Sample(provider.Snapshot, provider.Rows, ref counted);
+        Check(rotating.Type == 5, "closed offers resume the preserved ordinary cursor");
+        rotating.Clear();
+        rotating.Sample(provider.Snapshot, provider.Rows, ref counted);
+        Check(rotating.Type == 0, "clear resets both rotation cursors");
     }
 
     private static void PrimitiveCalculation()

@@ -79,9 +79,15 @@ internal sealed class SpellProbe
         }
         long split = measure ? Stopwatch.GetTimestamp() : 0;
         long splitBytes = measure ? GC.GetAllocatedBytesForCurrentThread() : 0;
+        // Observe this sample's offers before choosing the one Stage B target.
+        upgrades?.Observe(roster.Snapshot, receiver, roster.Rows, measure);
+        long rawEnd = measure ? Stopwatch.GetTimestamp() : 0;
+        long rawEndBytes = measure ? GC.GetAllocatedBytesForCurrentThread() : 0;
+        bool splitOffer = measure && upgrades?.State == OfferObservationState.Offers;
+        uint offerTargets = upgrades?.State == OfferObservationState.Offers ? upgrades.Presentation.SpellTargets : 0;
         bool stageB = roster.Snapshot.Status == SpellReadStatus.Available;
         if (stageB)
-            stored.Sample(roster.Snapshot, roster.Rows, ref reader);
+            stored.Sample(roster.Snapshot, roster.Rows, ref reader, offerTargets);
         else
             stored.Clear();
         long statEnd = measure ? Stopwatch.GetTimestamp() : 0;
@@ -89,10 +95,6 @@ internal sealed class SpellProbe
         Presentation.Apply(roster.Snapshot, roster.Rows, stored.Status, stored.Type, stored.Rows);
         long projected = measure ? Stopwatch.GetTimestamp() : 0;
         long projectedBytes = measure ? GC.GetAllocatedBytesForCurrentThread() : 0;
-        upgrades?.Observe(roster.Snapshot, receiver, roster.Rows, measure);
-        bool splitOffer = measure && upgrades?.State == OfferObservationState.Offers;
-        long rawEnd = splitOffer ? Stopwatch.GetTimestamp() : 0;
-        long rawEndBytes = splitOffer ? GC.GetAllocatedBytesForCurrentThread() : 0;
         Offers?.UpdateProjection(roster.Snapshot, defense, stored.Status, stored.Type, stored.Rows);
         long projectionEnd = splitOffer ? Stopwatch.GetTimestamp() : 0;
         long projectionEndBytes = splitOffer ? GC.GetAllocatedBytesForCurrentThread() : 0;
@@ -102,22 +104,24 @@ internal sealed class SpellProbe
         {
             long end = Stopwatch.GetTimestamp(), endBytes = GC.GetAllocatedBytesForCurrentThread();
             Record(new(roster.Snapshot, true, shared, previous is long prior ? now - prior : null,
-                cadence.Skipped, split - begin, splitBytes - bytes, stageB ? statEnd - split : 0,
-                stageB ? statBytes - splitBytes : 0, end - begin, endBytes - bytes,
+                cadence.Skipped, split - begin, splitBytes - bytes, stageB ? statEnd - rawEnd : 0,
+                stageB ? statBytes - rawEndBytes : 0, end - begin, endBytes - bytes,
                 stageB ? stored.Status : SpellStatBatch.PrerequisiteUnavailable, stageB ? stored.Type : null,
                 sharedRead.Ticks, sharedRead.Bytes, stageB ? stored.Visited : 0,
                 stageB ? stored.MissingIdentifierMask : null, projected - statEnd, projectedBytes - statBytes,
-                upgrades is null ? 0 : end - projected, upgrades is null ? 0 : endBytes - projectedBytes,
+                upgrades is null ? 0 : (rawEnd - split) + (end - projected),
+                upgrades is null ? 0 : (rawEndBytes - splitBytes) + (endBytes - projectedBytes),
                 Offers?.Count ?? 0, upgrades?.Faulted == true,
-                splitOffer ? upgrades!.ReadEnd - projected : null,
-                splitOffer ? upgrades!.ReadEndBytes - projectedBytes : null,
+                splitOffer ? upgrades!.ReadEnd - split : null,
+                splitOffer ? upgrades!.ReadEndBytes - splitBytes : null,
                 splitOffer ? rawEnd - upgrades!.ReadEnd : null,
                 splitOffer ? rawEndBytes - upgrades!.ReadEndBytes : null,
-                splitOffer ? projectionEnd - rawEnd : null,
-                splitOffer ? projectionEndBytes - rawEndBytes : null,
+                splitOffer ? projectionEnd - projected : null,
+                splitOffer ? projectionEndBytes - projectedBytes : null,
                 splitOffer ? Offers!.ProjectionRefreshed : null,
                 splitOffer ? Offers!.ProjectionState : null,
-                splitOffer ? Offers!.DefenseStatus : null), stageB);
+                splitOffer ? Offers!.DefenseStatus : null,
+                splitOffer ? Offers!.SpellStatus : null), stageB);
             previous = now;
         }
     }

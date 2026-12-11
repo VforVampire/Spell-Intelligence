@@ -33,6 +33,8 @@ internal static class UpgradeOfferTests
         hud.Clear();
         Check(!hud.IsFresh(113, 0), "closed snapshot is unavailable");
         CheckArmorProjection();
+        CheckSpellEligibility();
+        CheckRotatingPresentation();
         Console.WriteLine("PASS: bounded and expiring upgrade offers, raw stat inputs and conditional infusion identity.");
     }
 
@@ -152,9 +154,82 @@ internal static class UpgradeOfferTests
             !spellOnly.Contains("Conditional Max HP"), "defense invalidation preserves independent spell result");
         hud.UpdateProjection(roster, defense with { Tick = 1 }, SpellStatBatch.Available, 5, inputs);
         Check(hud.DefenseStatus == DefenseProjectionStatus.Stale && hud.ProjectionState == OfferProjectionState.Ineligible &&
-            hud.Display(roster.Tick).Text == hud.Text, "stale defense and rotated spell downgrade to raw offers");
+            hud.Display(roster.Tick).Text.Contains("Conditional gain unavailable") &&
+            hud.SpellStatus == SpellProjectionStatus.OtherTarget, "stale defense and rotated spell downgrade to raw offers");
         hud.Clear();
         Check(hud.Display(roster.Tick).Lines == 0, "lifecycle closes all projection variants");
+    }
+
+    private static void CheckSpellEligibility()
+    {
+        int admitted = 0;
+        for (int spell = 0; spell < 27; spell++)
+        for (int stat = 0; stat <= 40; stat++)
+        {
+            float[] amounts = (spell, stat) switch
+            {
+                (_, 0 or 2) => [10, 15, 25, 35],
+                (23, 1) => [10, 15, 20, 25],
+                (1 or 13 or 26, 1) => [10, 15, 25, 35],
+                (6, 4) => [16, 27, 38],
+                (2 or 7 or 12 or 16 or 19 or 24 or 25, 4) => [10, 15, 25, 35],
+                _ => []
+            };
+            if (amounts.Length > 0)
+                admitted++;
+            StoredSpellStat[] stats = [new(stat, StoredStatStatus.Available, 100, 0)];
+            for (int amount = -1; amount <= 51; amount++)
+            {
+                var offer = new UpgradeOffer(UpgradeOfferKind.SpellStat, spell, stat, amount);
+                bool supported = amounts.Contains(amount);
+                Check(SpellUpgradeContribution.Supports(offer) == supported &&
+                    SpellUpgradeContribution.Calculate(offer, SpellStatBatch.Available, spell, stats) ==
+                        (supported ? (double?)amount : null), $"matrix type {spell}, stat {stat}, input {amount}");
+            }
+        }
+        Check(admitted == 66, "66 pairs in the pinned eligibility matrix");
+        foreach (float bad in new[] { float.NaN, float.PositiveInfinity, 10.01f })
+            Check(!SpellUpgradeContribution.Supports(new(UpgradeOfferKind.SpellStat, 0, 0, bad)), "invalid offer amount");
+        foreach (int bad in new[] { -1, 27, int.MaxValue })
+            Check(!SpellUpgradeContribution.Supports(new(UpgradeOfferKind.SpellStat, bad, 0, 10)), "unknown target");
+        Check(!SpellUpgradeContribution.Supports(new(UpgradeOfferKind.Infusion, 0, 0, 10)), "exact ordinary card kind");
+    }
+
+    private static void CheckRotatingPresentation()
+    {
+        var hud = new UpgradeOfferPresentation();
+        var roster = new SpellRosterSnapshot(100, 1, new(2, 3), new(1, 2, 3, 4, 5, 6, 7, 8, 9),
+            3, 1, SpellReadStatus.Available);
+        UpgradeOffer[] cards = [new(UpgradeOfferKind.SpellStat, 1, 1, 15),
+            new(UpgradeOfferKind.SpellStat, 2, 4, 25), new(UpgradeOfferKind.SpellStat, 5, 6, 25)];
+        OwnedSpell[] owned = [new(1, 1, 0), new(2, 2, 0), new(5, 1, 0)];
+        hud.Apply(roster.Tick, cards, owned);
+        Check(hud.SpellTargets == ((1u << 1) | (1u << 2)), "only eligible offers prioritize a target");
+        Check(!hud.Display(roster.Tick).Text.Contains("gain"), "apply does not publish stale projections");
+        StoredSpellStat range = new(1, StoredStatStatus.Available, 8, 0);
+        hud.UpdateProjection(roster, default, SpellStatBatch.Available, 1, [range]);
+        string first = hud.Display(roster.Tick).Text;
+        Check(first.Contains("+1.2 Range") && first.Contains("gain unavailable") &&
+            hud.SpellStatus == (SpellProjectionStatus.Ready | SpellProjectionStatus.OtherTarget),
+            "show only the same-update spell contribution");
+        roster = roster with { Tick = 101 };
+        hud.Apply(roster.Tick, cards, owned);
+        hud.UpdateProjection(roster, default, SpellStatBatch.Available, 2, [new(4, StoredStatStatus.Available, 1.5f, 0)]);
+        string second = hud.Display(roster.Tick).Text;
+        Check(second.Contains("+0.375 Lifetime") && !second.Contains("+1.2 Range"), "rotate to the new sample");
+        roster = roster with { Tick = 102 };
+        hud.Apply(roster.Tick, cards, owned);
+        hud.UpdateProjection(roster, default, SpellStatBatch.Available, 1, [range]);
+        Check(hud.ProjectionState == OfferProjectionState.CacheHit && ReferenceEquals(first, hud.Display(roster.Tick).Text),
+            "revisited target reuses rendered text after fresh calculation");
+        hud.UpdateProjection(roster, default, SpellStatBatch.Available, 1, [range with { Mode = 1 }]);
+        Check(hud.ProjectionState == OfferProjectionState.Ineligible &&
+            hud.SpellStatus == (SpellProjectionStatus.InvalidStat | SpellProjectionStatus.OtherTarget) &&
+            !hud.Display(roster.Tick).Text.Contains("+1.2 Range"), "mode rejection suppresses cached value");
+        hud.UpdateProjection(roster with { Tick = 103 }, default, SpellStatBatch.Available, 1, [range]);
+        Check(hud.Display(103).Text == hud.Text, "mismatched update tick hides projection text");
+        hud.Clear();
+        Check(hud.Display(103).Lines == 0, "closed panel clears visibility");
     }
 
     private static void Check(bool value, string message)

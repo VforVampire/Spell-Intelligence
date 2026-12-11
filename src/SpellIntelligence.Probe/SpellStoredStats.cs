@@ -23,7 +23,9 @@ internal sealed class SpellStoredStats
 
     private readonly StoredSpellStat[] rows = new StoredSpellStat[Limit];
     private (long Run, RunIdentity? SceneRun, SpellOwnerKey? Owner) context;
-    private int nextType, rowCount;
+    private int nextType, nextOfferType, rowCount;
+    private uint previousOfferTargets;
+    private bool ordinaryDue;
     private bool faulted;
     internal ReadOnlySpan<StoredSpellStat> Rows => rows.AsSpan(0, rowCount);
     internal SpellStatBatch Status { get; private set; }
@@ -38,11 +40,12 @@ internal sealed class SpellStoredStats
     {
         context = default;
         nextType = 0;
+        ResetOfferRotation();
         ResetObservation();
         Status = faulted ? SpellStatBatch.Faulted : SpellStatBatch.PrerequisiteUnavailable;
     }
 
-    internal void Sample<T>(SpellRosterSnapshot snapshot, ReadOnlySpan<OwnedSpell> roster, ref T reader)
+    internal void Sample<T>(SpellRosterSnapshot snapshot, ReadOnlySpan<OwnedSpell> roster, ref T reader, uint offerTargets = 0)
         where T : struct, ISpellStatReader
     {
         if (snapshot.Status != SpellReadStatus.Available || !snapshot.SceneRun.HasValue || !snapshot.Owner.HasValue ||
@@ -62,8 +65,21 @@ internal sealed class SpellStoredStats
         {
             context = current;
             nextType = 0;
+            ResetOfferRotation();
         }
-        int slot = ChooseSlot(roster);
+
+        if (roster.Length < 2)
+            offerTargets = 0;
+        if (offerTargets != previousOfferTargets)
+        {
+            nextOfferType = 0;
+            previousOfferTargets = offerTargets;
+        }
+
+        // Reserve the next sample for normal rotation even when the offer set changes.
+        int priority = !ordinaryDue && offerTargets != 0 ? ChooseSlot(roster, nextOfferType, offerTargets) : -1;
+        int slot = priority >= 0 ? priority : ChooseSlot(roster, nextType, uint.MaxValue);
+        ordinaryDue = priority >= 0;
         if (slot < 0)
         {
             Status = SpellStatBatch.NoRepresentative;
@@ -71,7 +87,10 @@ internal sealed class SpellStoredStats
         }
         int type = roster[slot].Type;
         Type = type;
-        nextType = type + 1;
+        if (priority >= 0)
+            nextOfferType = type + 1;
+        else
+            nextType = type + 1;
         try
         {
             if (!reader.SelectStats(type) || reader.StatCount is not int count || count < 0)
@@ -143,20 +162,27 @@ internal sealed class SpellStoredStats
         }
     }
 
-    private int ChooseSlot(ReadOnlySpan<OwnedSpell> roster)
+    private static int ChooseSlot(ReadOnlySpan<OwnedSpell> roster, int cursor, uint types)
     {
         int first = -1, next = -1;
         for (int i = 0; i < roster.Length; i++)
         {
             int type = roster[i].Type;
-            if (!SpellRosterProvider.IsKnownType(type))
+            if (!SpellRosterProvider.IsKnownType(type) || (types & (1u << type)) == 0)
                 continue;
             if (first < 0 || roster[first].Type > type)
                 first = i;
-            if (type >= nextType && (next < 0 || roster[next].Type > type))
+            if (type >= cursor && (next < 0 || roster[next].Type > type))
                 next = i;
         }
         return next >= 0 ? next : first;
+    }
+
+    private void ResetOfferRotation()
+    {
+        previousOfferTargets = 0;
+        nextOfferType = 0;
+        ordinaryDue = false;
     }
 
     private void ResetObservation()
