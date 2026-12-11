@@ -92,7 +92,7 @@ internal sealed class SpellProbe
             stored.Clear();
         long statEnd = measure ? Stopwatch.GetTimestamp() : 0;
         long statBytes = measure ? GC.GetAllocatedBytesForCurrentThread() : 0;
-        Presentation.Apply(roster.Snapshot, roster.Rows, stored.Status, stored.Type, stored.Rows);
+        Presentation.Apply(roster.Snapshot, roster.Rows, stored.Status, stored.Type, stored.Rows, stored.RecordedDamage);
         long projected = measure ? Stopwatch.GetTimestamp() : 0;
         long projectedBytes = measure ? GC.GetAllocatedBytesForCurrentThread() : 0;
         Offers?.UpdateProjection(roster.Snapshot, defense, stored.Status, stored.Type, stored.Rows);
@@ -121,7 +121,7 @@ internal sealed class SpellProbe
                 splitOffer ? Offers!.ProjectionRefreshed : null,
                 splitOffer ? Offers!.ProjectionState : null,
                 splitOffer ? Offers!.DefenseStatus : null,
-                splitOffer ? Offers!.SpellStatus : null), stageB);
+                splitOffer ? Offers!.SpellStatus : null, stored.RecordedDamage), stageB);
             previous = now;
         }
     }

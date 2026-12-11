@@ -188,6 +188,32 @@ internal static class SpellFoundationTests
         rotating.Clear();
         rotating.Sample(provider.Snapshot, provider.Rows, ref counted);
         Check(rotating.Type == 0, "clear resets both rotation cursors");
+
+        counted.Damage = 175;
+        rotating.Sample(provider.Snapshot, provider.Rows, ref counted);
+        Check(rotating.RecordedDamage == 175, "validated current receiver exposes the recorded total");
+        counted.Changed = true;
+        int before = counted.DamageReads;
+        rotating.Sample(provider.Snapshot, provider.Rows, ref counted);
+        Check(rotating.RecordedDamage is null && counted.DamageReads == before, "changed receiver is never read");
+        counted.Changed = false;
+        foreach (float bad in new[] { -1f, float.NaN, float.PositiveInfinity })
+        {
+            counted.Damage = bad;
+            rotating.Sample(provider.Snapshot, provider.Rows, ref counted);
+            Check(rotating.RecordedDamage is null && rotating.Status == SpellStatBatch.Available,
+                "invalid counter leaves stored stats available");
+        }
+        counted.Damage = 0;
+        rotating.Sample(provider.Snapshot, provider.Rows, ref counted);
+        Check(rotating.RecordedDamage == 0, "zero is an observed counter");
+        counted.ThrowDamage = true;
+        rotating.Sample(provider.Snapshot, provider.Rows, ref counted);
+        Check(rotating.RecordedDamage is null && rotating.Status == SpellStatBatch.Available, "fault isolates counter");
+        before = counted.DamageReads;
+        rotating.Clear();
+        rotating.Sample(provider.Snapshot, provider.Rows, ref counted);
+        Check(rotating.RecordedDamage is null && counted.DamageReads == before, "counter fault survives clear");
     }
 
     private static void PrimitiveCalculation()
@@ -318,7 +344,16 @@ internal static class SpellFoundationTests
     private struct Stats(SpellStatDatum[] values) : ISpellStatReader
     {
         internal int Reads, Lookups, LastType, LastSlot;
-        internal bool ThrowIndex, Changed, CountChanges;
+        internal bool ThrowIndex, Changed, CountChanges, ThrowDamage;
+        internal float? Damage;
+        internal int DamageReads;
+        public float? ReadRecordedDamage()
+        {
+            DamageReads++;
+            if (ThrowDamage)
+                throw new InvalidOperationException();
+            return Damage;
+        }
         public readonly int? StatCount => CountChanges && Reads != 0 ? values.Length - 1 : values.Length;
         public bool SelectStats(int type)
         {

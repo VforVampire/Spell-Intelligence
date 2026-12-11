@@ -12,7 +12,7 @@ internal sealed class SpellHudPresentation
     private int count;
     private bool knownRoster;
 
-    private record struct Detail(long? Tick, float? Damage, float? Rate, float? Size, string? Text);
+    private record struct Detail(long? Tick, float? Damage, float? Rate, float? Size, float? RecordedDamage, string? Text);
 
     internal int Count => count;
     internal string Empty => knownRoster ? "No owned spells" : "Spell roster unavailable";
@@ -35,7 +35,7 @@ internal sealed class SpellHudPresentation
     }
 
     internal void Apply(SpellRosterSnapshot roster, ReadOnlySpan<OwnedSpell> spells, SpellStatBatch status,
-        int? type, ReadOnlySpan<StoredSpellStat> stats)
+        int? type, ReadOnlySpan<StoredSpellStat> stats, float? recordedDamage = null)
     {
         if (roster.Status != SpellReadStatus.Available || !roster.Owner.HasValue || !roster.SceneRun.HasValue ||
             spells.Length != roster.Count || spells.Length > SpellRosterProvider.Limit)
@@ -71,9 +71,11 @@ internal sealed class SpellHudPresentation
 
             float? damage = Value(stats, 0), rate = Value(stats, 2), size = Value(stats, 6);
             ref Detail detail = ref details[i];
-            if (detail.Text is null || detail.Damage != damage || detail.Rate != rate || detail.Size != size)
-                detail = new(roster.Tick, damage, rate, size,
-                    $"{rows[i]}\n  {Number(damage)} / {Number(rate)} / {Number(size)}");
+            if (detail.Text is null || detail.Damage != damage || detail.Rate != rate || detail.Size != size ||
+                detail.RecordedDamage != recordedDamage)
+                detail = new(roster.Tick, damage, rate, size, recordedDamage,
+                    $"{rows[i]}\n  {Number(damage)} / {Number(rate)} / {Number(size)}" +
+                    (recordedDamage.HasValue ? $" | Recorded dmg {Number(recordedDamage)}" : ""));
             else
                 detail.Tick = roster.Tick;
         }

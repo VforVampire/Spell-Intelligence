@@ -84,6 +84,15 @@ internal struct UnitySpellAcquisition : ISpellRosterReader, ISpellStatReader
         return SpellStoredStats.IsKnownIdentifier(id) ? new(id, stat.BaseValue, (int)stat.StatCalculationType) : new(id);
     }
 
+    public readonly float? ReadRecordedDamage()
+    {
+        if (attributes is not { } receiver)
+            return null;
+        IntPtr expected = Il2CppClassPointerStore<SpellAttributes>.NativeClassPtr;
+        return expected != IntPtr.Zero && IL2CPP.il2cpp_object_get_class(receiver.Pointer) == expected
+            ? receiver.TotalPerformedDamage : null;
+    }
+
     public readonly bool StatsStillCurrent(SpellRosterSnapshot snapshot, int slot, int type)
     {
         if (snapshot.Owner is not SpellOwnerKey key || !IsCurrent(key) || Count != snapshot.Count ||

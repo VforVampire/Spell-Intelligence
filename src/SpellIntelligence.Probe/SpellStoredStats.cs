@@ -9,6 +9,7 @@ internal readonly record struct SpellStatDatum(int? Id, float? Base = null, int?
 internal interface ISpellStatReader
 {
     int? StatCount { get; }
+    float? ReadRecordedDamage() => null;
     bool SelectStats(int type);
     SpellStatDatum StatAt(int index);
     bool StatsStillCurrent(SpellRosterSnapshot roster, int slot, int type);
@@ -26,7 +27,8 @@ internal sealed class SpellStoredStats
     private int nextType, nextOfferType, rowCount;
     private uint previousOfferTargets;
     private bool ordinaryDue;
-    private bool faulted;
+    private bool faulted, damageReadFaulted;
+    internal float? RecordedDamage { get; private set; }
     internal ReadOnlySpan<StoredSpellStat> Rows => rows.AsSpan(0, rowCount);
     internal SpellStatBatch Status { get; private set; }
     internal int? Type { get; private set; }
@@ -154,6 +156,18 @@ internal sealed class SpellStoredStats
             if (allIdentifiersReadable)
                 MissingIdentifierMask = KnownIdentifierMask & ~seen;
             Status = SpellStatBatch.Available;
+            if (!damageReadFaulted)
+            {
+                try
+                {
+                    if (reader.ReadRecordedDamage() is float total && float.IsFinite(total) && total >= 0)
+                        RecordedDamage = total;
+                }
+                catch (Exception)
+                {
+                    damageReadFaulted = true;
+                }
+            }
         }
         catch (Exception)
         {
@@ -188,6 +202,7 @@ internal sealed class SpellStoredStats
     private void ResetObservation()
     {
         Type = null;
+        RecordedDamage = null;
         Visited = 0;
         rowCount = 0;
         MissingIdentifierMask = null;
