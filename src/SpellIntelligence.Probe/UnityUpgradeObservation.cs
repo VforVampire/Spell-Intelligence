@@ -1,5 +1,6 @@
 using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.InteropTypes;
+using System.Diagnostics;
 
 namespace SpellIntelligence;
 
@@ -9,8 +10,10 @@ internal sealed class UnityUpgradeObservation
     internal UpgradeOfferPresentation Presentation { get; } = new();
     internal bool Faulted { get; private set; }
     internal OfferObservationState State { get; private set; }
+    internal long ReadEnd { get; private set; }
+    internal long ReadEndBytes { get; private set; }
 
-    internal void Observe(SpellRosterSnapshot roster, RunManager? run, ReadOnlySpan<OwnedSpell> owned)
+    internal void Observe(SpellRosterSnapshot roster, RunManager? run, ReadOnlySpan<OwnedSpell> owned, bool measure)
     {
         State = OfferObservationState.Unavailable;
         if (Faulted || run is null || roster.Status != SpellReadStatus.Available ||
@@ -90,6 +93,11 @@ internal sealed class UnityUpgradeObservation
                     return;
                 }
             }
+            if (measure)
+            {
+                ReadEnd = Stopwatch.GetTimestamp();
+                ReadEndBytes = GC.GetAllocatedBytesForCurrentThread();
+            }
             Presentation.Apply(roster.Tick, output, owned);
             State = OfferObservationState.Offers;
         }
@@ -110,14 +118,20 @@ internal sealed class UnityUpgradeObservation
 
     private static UpgradeOffer Read(StoreItem item, ReadOnlySpan<OwnedSpell> owned)
     {
-        if (Exact<SpellImprovementItem>(item) && item.TryCast<SpellImprovementItem>() is { } spell)
+        IntPtr actual = IL2CPP.il2cpp_object_get_class(item.Pointer);
+        if (actual == IntPtr.Zero)
+            return default;
+        if (actual == Il2CppClassPointerStore<SpellImprovementItem>.NativeClassPtr &&
+            item.TryCast<SpellImprovementItem>() is { } spell)
         {
             int type = OwnedType(spell.Configuration, owned);
             return type >= 0 ? new(UpgradeOfferKind.SpellStat, type, (int)spell.Stat, spell.Value) : default;
         }
-        if (Exact<CharacterImprovementItem>(item) && item.TryCast<CharacterImprovementItem>() is { } player)
+        if (actual == Il2CppClassPointerStore<CharacterImprovementItem>.NativeClassPtr &&
+            item.TryCast<CharacterImprovementItem>() is { } player)
             return new(UpgradeOfferKind.CharacterStat, -1, (int)player.Stat, player.Value);
-        if (Exact<SpellInfusionItem>(item) && item.TryCast<SpellInfusionItem>() is { } infusion)
+        if (actual == Il2CppClassPointerStore<SpellInfusionItem>.NativeClassPtr &&
+            item.TryCast<SpellInfusionItem>() is { } infusion)
         {
             int type = OwnedType(infusion.Configuration, owned), element = (int)infusion.Element;
             return type >= 0 && UpgradeOfferPresentation.IsCore(element)

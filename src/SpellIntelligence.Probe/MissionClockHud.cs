@@ -120,9 +120,9 @@ internal sealed class MissionClockHud
         long now = Stopwatch.GetTimestamp();
         if (offers is not null && offers.IsFresh(now, Stopwatch.Frequency * 3 / 4))
         {
-            DrawSpellRow(0, 26, "Offers | Raw input / if chosen", layout, identityStyle!);
+            DrawSpellRow(0, 26, "Offers | Raw input / if chosen", layout, identityStyle!, column: layout.OfferOffset);
             var (offerText, lines) = offers.Display(now);
-            DrawSpellRow(1, 45, offerText, layout, captionStyle!, 16 * lines);
+            DrawSpellRow(1, 45, offerText, layout, captionStyle!, 16 * lines, layout.OfferOffset);
             return true;
         }
         DrawSpellRow(0, 26, "Spells | Stored base Dmg / Rate / Size", layout, identityStyle!);
@@ -144,7 +144,8 @@ internal sealed class MissionClockHud
         return false;
     }
 
-    private void DrawSpellRow(int index, float offset, string value, HudLayout layout, GUIStyle style, int height = 18)
+    private void DrawSpellRow(int index, float offset, string value, HudLayout layout, GUIStyle style, int height = 18,
+        float column = HudLayout.SpellOffset)
     {
         if (!ReferenceEquals(lastSpells[index], value))
         {
@@ -152,7 +153,7 @@ internal sealed class MissionClockHud
             lastSpells[index] = value;
         }
         float scale = layout.Scale;
-        var bounds = new Rect(layout.X + HudLayout.SpellOffset * scale, layout.Y + offset * scale,
+        var bounds = new Rect(layout.X + column * scale, layout.Y + offset * scale,
             HudLayout.SpellWidth * scale, height * scale);
         GUI.Label(bounds, spellLabels![index], style);
     }

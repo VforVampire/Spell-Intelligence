@@ -89,8 +89,13 @@ internal sealed class SpellProbe
         Presentation.Apply(roster.Snapshot, roster.Rows, stored.Status, stored.Type, stored.Rows);
         long projected = measure ? Stopwatch.GetTimestamp() : 0;
         long projectedBytes = measure ? GC.GetAllocatedBytesForCurrentThread() : 0;
-        upgrades?.Observe(roster.Snapshot, receiver, roster.Rows);
+        upgrades?.Observe(roster.Snapshot, receiver, roster.Rows, measure);
+        bool splitOffer = measure && upgrades?.State == OfferObservationState.Offers;
+        long rawEnd = splitOffer ? Stopwatch.GetTimestamp() : 0;
+        long rawEndBytes = splitOffer ? GC.GetAllocatedBytesForCurrentThread() : 0;
         Offers?.UpdateProjection(roster.Snapshot, defense);
+        long projectionEnd = splitOffer ? Stopwatch.GetTimestamp() : 0;
+        long projectionEndBytes = splitOffer ? GC.GetAllocatedBytesForCurrentThread() : 0;
         if (armorTransitions is not null && upgrades is not null)
             armorTransitions.Observe(roster.Snapshot, defense, upgrades.State, upgrades.Presentation.Observed);
         if (measure)
@@ -103,7 +108,14 @@ internal sealed class SpellProbe
                 sharedRead.Ticks, sharedRead.Bytes, stageB ? stored.Visited : 0,
                 stageB ? stored.MissingIdentifierMask : null, projected - statEnd, projectedBytes - statBytes,
                 upgrades is null ? 0 : end - projected, upgrades is null ? 0 : endBytes - projectedBytes,
-                Offers?.Count ?? 0, upgrades?.Faulted == true), stageB);
+                Offers?.Count ?? 0, upgrades?.Faulted == true,
+                splitOffer ? upgrades!.ReadEnd - projected : null,
+                splitOffer ? upgrades!.ReadEndBytes - projectedBytes : null,
+                splitOffer ? rawEnd - upgrades!.ReadEnd : null,
+                splitOffer ? rawEndBytes - upgrades!.ReadEndBytes : null,
+                splitOffer ? projectionEnd - rawEnd : null,
+                splitOffer ? projectionEndBytes - rawEndBytes : null,
+                splitOffer ? Offers!.ProjectionRefreshed : null), stageB);
             previous = now;
         }
     }

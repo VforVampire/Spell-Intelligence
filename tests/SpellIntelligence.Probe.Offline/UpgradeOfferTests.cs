@@ -71,12 +71,12 @@ internal static class UpgradeOfferTests
         hud.Apply(roster.Tick, [offer], []);
         hud.UpdateProjection(roster, defense);
         var (rendered, lines) = hud.Display(roster.Tick);
-        Check(lines == 5 && rendered.Contains("Conditional Armor 100 \u2192 116") &&
-            rendered.Contains("Full HP EHP") && rendered.Contains("no override, other Armor and HP fixed"),
+        Check(lines == 6 && rendered.Contains("Conditional Armor 100 \u2192 116") &&
+            rendered.Contains("Full HP EHP") && rendered.Contains("No override. Other stat inputs fixed."),
             "semantic labels and assumptions");
         hud.Apply(roster.Tick, [offer], []);
         hud.UpdateProjection(roster, defense);
-        Check(ReferenceEquals(rendered, hud.Display(roster.Tick).Text) &&
+        Check(!hud.ProjectionRefreshed && ReferenceEquals(rendered, hud.Display(roster.Tick).Text) &&
             hud.Display(roster.Tick + age + 1).Text == hud.Text, "cached projection and paint expiry");
         foreach (DefenseSnapshot bad in new[] { defense with { Tick = 1 }, defense with { Run = 2 },
             defense with { Key = new(1, 2, 3, 4, 5, 6, 999) }, defense with { Lifecycle = null } })
@@ -90,6 +90,27 @@ internal static class UpgradeOfferTests
         hud.Clear();
         Check(!hud.IsFresh(roster.Tick, age) && hud.Display(roster.Tick).Lines == 0, "closed lifecycle clears visibility");
         Check(SpellHudPresentation.DisplayName(6) == "Magic Missile", "build-matched public name");
+        UpgradeOffer maxHp = new(UpgradeOfferKind.CharacterStat, -1, 8, 100);
+        foreach (float amount in new[] {100f, 200f, 300f, 400f})
+        {
+            var hp = MaxHealthProjection.Calculate(100, 1350, maxHp with { Amount = amount });
+            Check(hp is MaxHealthProjection p && p.After == 1350 + amount &&
+                Math.Abs(p.RelativeFullEhp - amount / 1350f) < .000001f, "Max HP offer and full-health EHP");
+        }
+        Check(MaxHealthProjection.Calculate(100, 1350, maxHp with { Amount = 50 }) is null &&
+            MaxHealthProjection.Calculate(100, float.MaxValue, maxHp) is null &&
+            MaxHealthProjection.Calculate(float.NaN, 1350, maxHp) is null, "Max HP rejects unsupported inputs");
+        hud.Apply(roster.Tick, [offer, maxHp, new(UpgradeOfferKind.CharacterStat, -1, 15, 6)], []);
+        hud.UpdateProjection(roster, defense);
+        var (comparison, _) = hud.Display(roster.Tick);
+        Check(comparison.Contains("Conditional Max HP 1350 \u2192 1450") &&
+            comparison.Contains("Conditional Armor 100 \u2192 116") &&
+            comparison.Contains("No healing forecast.") && !comparison.Contains("Conditional Dodge"),
+            "comparative output and Dodge remains a raw offer");
+        Check(HudLayout.TryCreate(0, 0, 1920, 1080, 5, out var layout) &&
+            layout.OfferOffset > HudLayout.SpellOffset &&
+            layout.X + (layout.OfferOffset + HudLayout.SpellWidth) * layout.Scale < 1920,
+            "offer column fits the right safe area");
     }
 
     private static void Check(bool value, string message)

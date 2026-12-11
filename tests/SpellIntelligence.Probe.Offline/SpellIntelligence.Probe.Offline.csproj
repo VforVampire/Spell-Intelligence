@@ -34,6 +34,7 @@
     <Compile Include="../../src/SpellIntelligence.Probe/UpgradeOfferPresentation.cs" Link="UpgradeOfferPresentation.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/ArmorTransitionObservation.cs" Link="ArmorTransitionObservation.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/ArmorProjection.cs" Link="ArmorProjection.cs" />
+    <Compile Include="../../src/SpellIntelligence.Probe/MaxHealthProjection.cs" Link="MaxHealthProjection.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/ElementIntelligence.cs" Link="ElementIntelligence.cs" />
   </ItemGroup>
 </Project>

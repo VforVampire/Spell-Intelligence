@@ -12,6 +12,7 @@ internal sealed class UpgradeOfferPresentation
     private readonly UpgradeOffer[] previous = new UpgradeOffer[Limit];
     private readonly int[] previousElement = new int[Limit];
     private readonly string[] rows = new string[Limit];
+    private readonly string[] blocks = new string[Limit];
     private long tick;
     private int textCount;
     private static readonly long DefenseMaxAge = Stopwatch.Frequency + Stopwatch.Frequency / 4;
@@ -19,6 +20,8 @@ internal sealed class UpgradeOfferPresentation
     private SpellRosterSnapshot projectionRoster;
     private long defenseTick;
     private bool showProjection;
+    private bool hasSupportedOffer;
+    internal bool ProjectionRefreshed { get; private set; }
     internal string Text { get; private set; } = "";
     internal int Count { get; private set; }
     internal ReadOnlySpan<UpgradeOffer> Observed => previous.AsSpan(0, Count);
@@ -44,9 +47,10 @@ internal sealed class UpgradeOfferPresentation
         {
             UpgradeOffer offer = offers[i];
             int element = -1;
-            foreach (OwnedSpell spell in owned)
-                if (spell.Type == offer.Spell)
-                    element = spell.Element;
+            if (offer.Kind == UpgradeOfferKind.Infusion)
+                foreach (OwnedSpell spell in owned)
+                    if (spell.Type == offer.Spell)
+                        element = spell.Element;
             if (rows[i] is null || previous[i] != offer || previousElement[i] != element)
             {
                 previous[i] = offer;
@@ -60,6 +64,9 @@ internal sealed class UpgradeOfferPresentation
             Text = string.Join("\n", rows, 0, offers.Length);
             textCount = offers.Length;
             projection = default;
+            hasSupportedOffer = false;
+            foreach (UpgradeOffer offer in offers)
+                hasSupportedOffer |= ArmorProjection.Supports(offer) || MaxHealthProjection.Supports(offer);
         }
         showProjection = false;
         tick = now;
@@ -69,28 +76,34 @@ internal sealed class UpgradeOfferPresentation
     internal void UpdateProjection(in SpellRosterSnapshot roster, in DefenseSnapshot defense)
     {
         showProjection = false;
-        if (Count == 0 || tick != roster.Tick)
+        ProjectionRefreshed = false;
+        if (Count == 0 || tick != roster.Tick || !hasSupportedOffer)
             return;
-        bool supported = false;
-        foreach (UpgradeOffer offer in Observed)
-            supported |= ArmorProjection.Supports(offer);
-        if (!supported || ArmorProjection.Input(roster, defense, DefenseMaxAge) is not ArmorProjectionInput input)
+        if (ArmorProjection.Input(roster, defense, DefenseMaxAge) is not ArmorProjectionInput input)
             return;
         if (projection.Input != input)
         {
-            string[] blocks = new string[Count];
+            ProjectionRefreshed = true;
             int lines = Count;
             for (int i = 0; i < Count; i++)
             {
                 blocks[i] = rows[i];
+                if (MaxHealthProjection.Calculate(input.Armor, input.MaximumHp, previous[i]) is MaxHealthProjection hp)
+                {
+                    blocks[i] = string.Create(CultureInfo.InvariantCulture,
+                        $"{rows[i]}\n   Conditional Max HP {hp.Before:0.##} \u2192 {hp.After:0.##}\n   Full HP EHP {hp.FullEhpBefore:0} \u2192 {hp.FullEhpAfter:0} (+{hp.RelativeFullEhp:P2})");
+                    lines += 2;
+                    continue;
+                }
                 if (ArmorProjection.Calculate(input.Armor, input.MaximumHp, previous[i]) is not ArmorProjection p)
                     continue;
-                blocks[i] += string.Create(CultureInfo.InvariantCulture,
-                    $"\n   Conditional Armor {p.Before:0.##} \u2192 {p.After:0.##}\n   Reduction {p.ReductionBefore:P2} \u2192 {p.ReductionAfter:P2} (+{p.ReductionPoints:0.00} pp)\n   Full HP EHP {p.FullEhpBefore:0} \u2192 {p.FullEhpAfter:0} (+{p.RelativeFullEhp:P2})");
+                blocks[i] = string.Create(CultureInfo.InvariantCulture,
+                    $"{rows[i]}\n   Conditional Armor {p.Before:0.##} \u2192 {p.After:0.##}\n   Reduction {p.ReductionBefore:P2} \u2192 {p.ReductionAfter:P2} (+{p.ReductionPoints:0.00} pp)\n   Full HP EHP {p.FullEhpBefore:0} \u2192 {p.FullEhpAfter:0} (+{p.RelativeFullEhp:P2})");
                 lines += 3;
             }
             projection = lines == Count ? new(input, null, Count) :
-                new(input, string.Join("\n", blocks) + "\nIf no override, other Armor and HP fixed.", lines + 1);
+                new(input, string.Join("\n", blocks, 0, Count) +
+                    "\nNo override. Other stat inputs fixed.\nArmor holds HP fixed. No healing forecast.", lines + 2);
         }
         projectionRoster = roster;
         defenseTick = defense.Tick;
@@ -124,7 +137,8 @@ internal sealed class UpgradeOfferPresentation
         {
             string stat = offer.Identifier switch
             {
-                0 => "Damage", 2 => "Cast rate", 6 => "Size", 14 => "Armor", 15 => "Dodge",
+                0 => "Damage", 2 => "Cast rate", 6 => "Size", 7 => "Move Speed", 8 => "Max HP",
+                14 => "Armor", 15 => "Dodge", 16 => "Health Regeneration",
                 _ => $"Stat {offer.Identifier}"
             };
             return string.Create(CultureInfo.InvariantCulture, $"{slot}. {target} | {stat} input {offer.Amount:+0.###;-0.###;0}");
