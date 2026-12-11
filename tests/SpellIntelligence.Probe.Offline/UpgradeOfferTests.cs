@@ -111,6 +111,50 @@ internal static class UpgradeOfferTests
             layout.OfferOffset > HudLayout.SpellOffset &&
             layout.X + (layout.OfferOffset + HudLayout.SpellWidth) * layout.Scale < 1920,
             "offer column fits the right safe area");
+
+        UpgradeOffer slash = new(UpgradeOfferKind.SpellStat, 17, 0, 10);
+        StoredSpellStat damage = new(0, StoredStatStatus.Available, 138, 0);
+        var inputs = new[] { damage };
+        foreach (var (amount, expected) in new[] { (10f, 13.8), (15f, 20.7), (25f, 34.5), (35f, 48.3) })
+            Check(SpellUpgradeContribution.Calculate(slash with { Amount = amount }, SpellStatBatch.Available, 17, inputs) == expected,
+                "ordinary Talon Slash raw Damage points scale the stored PercentAdd base");
+        Check(SpellUpgradeContribution.Calculate(slash with { Identifier = 2 }, SpellStatBatch.Available, 17,
+                [new(2, StoredStatStatus.Available, .75f, 0)]) == .075 &&
+            SpellUpgradeContribution.Calculate(slash with { Identifier = 6 }, SpellStatBatch.Available, 17,
+                [new(6, StoredStatStatus.Available, 3, 2)]) is null, "linear FireRate supported and logarithmic Size unavailable");
+        Check(SpellUpgradeContribution.Calculate(slash, SpellStatBatch.Available, 17,
+                [damage with { Base = 0 }]) == 0 &&
+            SpellUpgradeContribution.Calculate(slash, SpellStatBatch.Unavailable, 17, inputs) is null &&
+            SpellUpgradeContribution.Calculate(slash, SpellStatBatch.Available, 5, inputs) is null &&
+            SpellUpgradeContribution.Calculate(slash, SpellStatBatch.Available, 17, [damage, damage]) is null &&
+            SpellUpgradeContribution.Calculate(slash, SpellStatBatch.Available, 17, [damage, default]) is null &&
+            SpellUpgradeContribution.Calculate(slash, SpellStatBatch.Available, 17, [damage with { Mode = 1 }]) is null &&
+            SpellUpgradeContribution.Calculate(slash, SpellStatBatch.Available, 17, [damage with { Mode = 2 }]) is null &&
+            SpellUpgradeContribution.Calculate(slash, SpellStatBatch.Available, 17, [damage with { Base = float.NaN }]) is null &&
+            SpellUpgradeContribution.Calculate(slash with { Identifier = 2 }, SpellStatBatch.Available, 17, inputs) is null &&
+            SpellUpgradeContribution.Calculate(slash with { Kind = UpgradeOfferKind.CharacterStat }, SpellStatBatch.Available, 17, inputs) is null,
+            "unavailable, mismatched, ambiguous and unsupported spell inputs remain raw");
+        hud.Apply(roster.Tick, [slash, offer, maxHp], []);
+        hud.UpdateProjection(roster, defense, SpellStatBatch.Available, 17, inputs);
+        string mixed = hud.Display(roster.Tick).Text;
+        Check(hud.ProjectionState == OfferProjectionState.Refreshed &&
+            mixed.Contains("Talon Slash") && mixed.Contains("Conditional stat gain +13.8 Damage") &&
+            mixed.Contains("Conditional Max HP") && mixed.Contains("Conditional Armor") &&
+            mixed.Contains("No override") && mixed.Contains("Base and other inputs fixed."),
+            "mixed projections have independent inputs and clear assumptions");
+        hud.Apply(roster.Tick, [slash, offer, maxHp], []);
+        hud.UpdateProjection(roster, defense, SpellStatBatch.Available, 17, inputs);
+        Check(hud.ProjectionState == OfferProjectionState.CacheHit &&
+            ReferenceEquals(mixed, hud.Display(roster.Tick).Text), "actual cache hit reuses mixed text");
+        hud.InvalidateProjection(roster.Tick + 1, defense with { Tick = roster.Tick + 1, Run = 2 });
+        var spellOnly = hud.Display(roster.Tick + 1).Text;
+        Check(spellOnly.Contains("Conditional stat gain +13.8 Damage") && !spellOnly.Contains("Conditional Armor") &&
+            !spellOnly.Contains("Conditional Max HP"), "defense invalidation preserves independent spell result");
+        hud.UpdateProjection(roster, defense with { Tick = 1 }, SpellStatBatch.Available, 5, inputs);
+        Check(hud.DefenseStatus == DefenseProjectionStatus.Stale && hud.ProjectionState == OfferProjectionState.Ineligible &&
+            hud.Display(roster.Tick).Text == hud.Text, "stale defense and rotated spell downgrade to raw offers");
+        hud.Clear();
+        Check(hud.Display(roster.Tick).Lines == 0, "lifecycle closes all projection variants");
     }
 
     private static void Check(bool value, string message)

@@ -9,7 +9,8 @@ internal readonly record struct SpellWork(SpellRosterSnapshot Snapshot, bool Sam
     ulong? MissingStoredIdentifierMask = null, long PresentationTicks = 0, long PresentationBytes = 0,
     long UpgradeTicks = 0, long UpgradeBytes = 0, int UpgradeOffers = 0, bool UpgradeFaulted = false,
     long? OfferReadTicks = null, long? OfferReadBytes = null, long? RawOfferTicks = null, long? RawOfferBytes = null,
-    long? ProjectionTicks = null, long? ProjectionBytes = null, bool? ProjectionRefreshed = null);
+    long? ProjectionTicks = null, long? ProjectionBytes = null, bool? ProjectionRefreshed = null,
+    OfferProjectionState? ProjectionState = null, DefenseProjectionStatus? DefenseStatus = null);
 
 internal sealed class SpellDiagnostics
 {
@@ -37,7 +38,7 @@ internal sealed class SpellDiagnostics
     }
 
     internal static string? Destination(string root, Func<string, bool> exists) =>
-        exists(Path.Combine(root, Marker)) ? Path.Combine(root, "SI-T031") : null;
+        exists(Path.Combine(root, Marker)) ? Path.Combine(root, "SI-T032") : null;
 
     internal void Record(in SpellWork value, ReadOnlySpan<OwnedSpell> rosterRows, ReadOnlySpan<StoredSpellStat> statRows)
     {
@@ -82,7 +83,7 @@ internal sealed class SpellDiagnostics
 
     internal void Export(ArmorTransitionObservation? armorTransitions)
     {
-        string stem = $"si-t031-spell-{utc:yyyyMMdd-HHmmssfff}-{Environment.ProcessId}";
+        string stem = $"si-t032-spell-{utc:yyyyMMdd-HHmmssfff}-{Environment.ProcessId}";
         using var samples = Open(stem + "-work.csv");
         using var roster = Open(stem + "-roster.csv");
         using var stored = Open(stem + "-stored.csv");
@@ -107,7 +108,7 @@ internal sealed class SpellDiagnostics
         Header(roster, owned);
         Header(stored, stats);
         samples.WriteLine(FormattableString.Invariant($"# publication_ticks={publicationTicks},publication_bytes={publicationBytes}"));
-        samples.WriteLine("record,tick,run,scene,run_instance,status,identity,actor,health,owner,identity_net,actor_net,health_net,stats,stats_net,count,revision,sampled,shared_owner,interval_ticks,skipped,stage_a_ticks,stage_a_bytes,stage_b,stored_type,stage_b_ticks,stage_b_bytes,total_ticks,total_bytes,shared_owner_ticks,shared_owner_bytes,charged_total_ticks,charged_total_bytes,stored_visits,missing_stored_identifier_mask,spell_presentation_ticks,spell_presentation_bytes,upgrade_ticks,upgrade_bytes,upgrade_offers,upgrade_faulted,offer_read_ticks,offer_read_bytes,raw_offer_ticks,raw_offer_bytes,projection_ticks,projection_bytes,projection_refreshed");
+        samples.WriteLine("record,tick,run,scene,run_instance,status,identity,actor,health,owner,identity_net,actor_net,health_net,stats,stats_net,count,revision,sampled,shared_owner,interval_ticks,skipped,stage_a_ticks,stage_a_bytes,stage_b,stored_type,stage_b_ticks,stage_b_bytes,total_ticks,total_bytes,shared_owner_ticks,shared_owner_bytes,charged_total_ticks,charged_total_bytes,stored_visits,missing_stored_identifier_mask,spell_presentation_ticks,spell_presentation_bytes,upgrade_ticks,upgrade_bytes,upgrade_offers,upgrade_faulted,offer_read_ticks,offer_read_bytes,raw_offer_ticks,raw_offer_bytes,projection_ticks,projection_bytes,projection_refreshed,projection_state,defense_projection_status");
         roster.WriteLine("record,tick,index,type,label,level,infusion");
         stored.WriteLine("record,tick,type,slot,stat,availability,stored_base,calculation_mode,duplicate_identifier");
         WriteWork(samples, "first_active", firstActive);
@@ -140,7 +141,7 @@ internal sealed class SpellDiagnostics
         SpellRosterSnapshot s = w.Snapshot;
         SpellOwnerKey? o = s.Owner;
         writer.WriteLine(FormattableString.Invariant(
-            $"{kind},{s.Tick},{s.Run},{s.SceneRun?.Scene},{s.SceneRun?.Instance},{s.Status},{o?.Identity},{o?.Actor},{o?.Health},{o?.Owner},{o?.IdentityNetwork},{o?.ActorNetwork},{o?.HealthNetwork},{o?.Stats},{o?.StatsNetwork},{s.Count},{s.Revision},{w.Sampled},{w.SharedOwner},{w.Interval},{w.Skipped},{w.StageATicks},{w.StageABytes},{w.StageB},{w.StoredType},{w.StageBTicks},{w.StageBBytes},{w.TotalTicks},{w.TotalBytes},{w.SharedOwnerTicks},{w.SharedOwnerBytes},{w.TotalTicks + w.SharedOwnerTicks},{w.TotalBytes + w.SharedOwnerBytes},{w.StageBVisits},{w.MissingStoredIdentifierMask},{w.PresentationTicks},{w.PresentationBytes},{w.UpgradeTicks},{w.UpgradeBytes},{w.UpgradeOffers},{w.UpgradeFaulted},{w.OfferReadTicks},{w.OfferReadBytes},{w.RawOfferTicks},{w.RawOfferBytes},{w.ProjectionTicks},{w.ProjectionBytes},{w.ProjectionRefreshed}"));
+            $"{kind},{s.Tick},{s.Run},{s.SceneRun?.Scene},{s.SceneRun?.Instance},{s.Status},{o?.Identity},{o?.Actor},{o?.Health},{o?.Owner},{o?.IdentityNetwork},{o?.ActorNetwork},{o?.HealthNetwork},{o?.Stats},{o?.StatsNetwork},{s.Count},{s.Revision},{w.Sampled},{w.SharedOwner},{w.Interval},{w.Skipped},{w.StageATicks},{w.StageABytes},{w.StageB},{w.StoredType},{w.StageBTicks},{w.StageBBytes},{w.TotalTicks},{w.TotalBytes},{w.SharedOwnerTicks},{w.SharedOwnerBytes},{w.TotalTicks + w.SharedOwnerTicks},{w.TotalBytes + w.SharedOwnerBytes},{w.StageBVisits},{w.MissingStoredIdentifierMask},{w.PresentationTicks},{w.PresentationBytes},{w.UpgradeTicks},{w.UpgradeBytes},{w.UpgradeOffers},{w.UpgradeFaulted},{w.OfferReadTicks},{w.OfferReadBytes},{w.RawOfferTicks},{w.RawOfferBytes},{w.ProjectionTicks},{w.ProjectionBytes},{w.ProjectionRefreshed},{w.ProjectionState},{w.DefenseStatus}"));
     }
 
     private static void WriteOwned(TextWriter writer, string kind, in OwnedRow row) => writer.WriteLine(FormattableString.Invariant(

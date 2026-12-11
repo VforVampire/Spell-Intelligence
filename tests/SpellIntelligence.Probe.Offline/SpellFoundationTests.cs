@@ -249,7 +249,7 @@ internal static class SpellFoundationTests
         string root = "external";
         Check(SpellDiagnostics.Destination(root, _ => false) is null &&
             SpellDiagnostics.Destination(root, path => path.EndsWith(SpellDiagnostics.StoredMarker)) is null &&
-            SpellDiagnostics.Destination(root, path => path.EndsWith(SpellDiagnostics.Marker)) == Path.Combine(root, "SI-T031"),
+            SpellDiagnostics.Destination(root, path => path.EndsWith(SpellDiagnostics.Marker)) == Path.Combine(root, "SI-T032"),
             "marker-free and optional-marker-only sessions cannot start the probe");
         var cadence = new SampleCadence(5);
         Check(cadence.TryTake(0) && !cadence.TryTake(4) && cadence.TryTake(5) &&

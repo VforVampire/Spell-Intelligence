@@ -93,7 +93,7 @@ internal sealed class SpellProbe
         bool splitOffer = measure && upgrades?.State == OfferObservationState.Offers;
         long rawEnd = splitOffer ? Stopwatch.GetTimestamp() : 0;
         long rawEndBytes = splitOffer ? GC.GetAllocatedBytesForCurrentThread() : 0;
-        Offers?.UpdateProjection(roster.Snapshot, defense);
+        Offers?.UpdateProjection(roster.Snapshot, defense, stored.Status, stored.Type, stored.Rows);
         long projectionEnd = splitOffer ? Stopwatch.GetTimestamp() : 0;
         long projectionEndBytes = splitOffer ? GC.GetAllocatedBytesForCurrentThread() : 0;
         if (armorTransitions is not null && upgrades is not null)
@@ -115,7 +115,9 @@ internal sealed class SpellProbe
                 splitOffer ? rawEndBytes - upgrades!.ReadEndBytes : null,
                 splitOffer ? projectionEnd - rawEnd : null,
                 splitOffer ? projectionEndBytes - rawEndBytes : null,
-                splitOffer ? Offers!.ProjectionRefreshed : null), stageB);
+                splitOffer ? Offers!.ProjectionRefreshed : null,
+                splitOffer ? Offers!.ProjectionState : null,
+                splitOffer ? Offers!.DefenseStatus : null), stageB);
             previous = now;
         }
     }

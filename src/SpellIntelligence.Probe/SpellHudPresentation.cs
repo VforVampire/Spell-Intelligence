@@ -105,6 +105,7 @@ internal sealed class SpellHudPresentation
         5 => "Phantom Blades",
         6 => "Magic Missile",
         11 => "Chthonic Charge",
+        17 => "Talon Slash",
         _ => SpellRosterProvider.Label(type)
     };
 }
