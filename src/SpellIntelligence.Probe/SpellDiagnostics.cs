@@ -84,7 +84,7 @@ internal sealed class SpellDiagnostics
 
     internal void Export(ArmorTransitionObservation? armorTransitions)
     {
-        string stem = $"si-t036-spell-{utc:yyyyMMdd-HHmmssfff}-{Environment.ProcessId}";
+        string stem = $"si-t037-spell-{utc:yyyyMMdd-HHmmssfff}-{Environment.ProcessId}";
         using var samples = Open(stem + "-work.csv");
         using var roster = Open(stem + "-roster.csv");
         using var stored = Open(stem + "-stored.csv");

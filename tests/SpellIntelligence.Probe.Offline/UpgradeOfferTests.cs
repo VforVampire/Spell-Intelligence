@@ -37,7 +37,51 @@ internal static class UpgradeOfferTests
         CheckRotatingPresentation();
         CheckBatchedUpgradeInputs();
         CheckMaximumOfferLayout();
+        CheckRawFormatting();
         Console.WriteLine("PASS: bounded and expiring upgrade offers, raw stat inputs and conditional infusion identity.");
+    }
+
+    private static void CheckRawFormatting()
+    {
+        var hud = new UpgradeOfferPresentation();
+        UpgradeOffer[] offers = [new(UpgradeOfferKind.SpellStat, 9, 10, 1.25f)];
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+            hud.Apply(1, offers, []);
+            Check(hud.Text == "1. Hex Bomb | Stat 10 input +1.25", "public name and invariant fractional input");
+            offers[0] = offers[0] with { Amount = -1.25f };
+            hud.Apply(2, offers, []);
+            Check(hud.Text == "1. Hex Bomb | Stat 10 input -1.25", "negative fallback input");
+            offers[0] = offers[0] with { Amount = 0 };
+            hud.Apply(3, offers, []);
+            Check(hud.Text == "1. Hex Bomb | Stat 10 input 0", "zero fallback input");
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = culture; }
+
+        void Refresh(int i)
+        {
+            offers[0] = offers[0] with { Amount = (i & 1) == 0 ? 1.25f : -1.25f };
+            hud.Apply(i, offers, []);
+        }
+        Refresh(0);
+        Refresh(1);
+        string reference = hud.Text;
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1024; i++)
+            GC.KeepAlive(new string(reference.AsSpan()));
+        long oneStringPerRefresh = GC.GetAllocatedBytesForCurrentThread() - before;
+        before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1024; i++)
+            Refresh(i);
+        long refreshBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Check(refreshBytes == oneStringPerRefresh,
+            $"single-row fallback refresh allocated {refreshBytes} bytes, expected {oneStringPerRefresh}");
+        before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1024; i++)
+            hud.Apply(i, offers, []);
+        Check(GC.GetAllocatedBytesForCurrentThread() == before, "unchanged raw offers allocate nothing");
     }
 
     private static void CheckArmorProjection()

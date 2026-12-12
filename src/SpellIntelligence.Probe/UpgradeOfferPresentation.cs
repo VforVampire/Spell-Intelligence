@@ -74,7 +74,7 @@ internal sealed class UpgradeOfferPresentation
         }
         if (changed)
         {
-            Text = string.Join("\n", rows, 0, offers.Length);
+            Text = offers.Length == 1 ? rows[0] : string.Join("\n", rows, 0, offers.Length);
             textCount = offers.Length;
             projection = default;
             Array.Clear(variants);
@@ -248,18 +248,40 @@ internal sealed class UpgradeOfferPresentation
         if (offer.Kind is UpgradeOfferKind.CharacterStat or UpgradeOfferKind.SpellStat &&
             float.IsFinite(offer.Amount) && SpellStoredStats.IsKnownIdentifier(offer.Identifier))
         {
-            string stat = StatName(offer.Identifier);
-            return string.Create(CultureInfo.InvariantCulture, $"{slot}. {target} | {stat} input {offer.Amount:+0.###;-0.###;0}");
+            // A finite Single has at most 39 integral digits. Leave room for its sign and fraction.
+            Span<char> input = stackalloc char[48];
+            const string format = "+0.###;-0.###;0";
+            var culture = CultureInfo.InvariantCulture;
+            float amount = offer.Amount;
+            int integer = amount is >= -9999 and <= 9999 ? (int)amount : int.MinValue;
+            bool formatted;
+            int written;
+            if (integer == amount && integer != int.MinValue)
+            {
+                int prefix = integer > 0 ? 1 : 0;
+                if (prefix != 0)
+                    input[0] = '+';
+                formatted = integer.TryFormat(input[prefix..], out written, provider: culture);
+                written += prefix;
+            }
+            else
+                formatted = amount.TryFormat(input, out written, format, culture);
+            ReadOnlySpan<char> display = formatted ? input[..written] : amount.ToString(format, culture).AsSpan();
+            return PublicStatName(offer.Identifier) is string stat
+                ? $"{slot}. {target} | {stat} input {display}"
+                : $"{slot}. {target} | Stat {offer.Identifier} input {display}";
         }
         return $"{slot}. Other choice";
     }
 
-    private static string StatName(int id) => id switch
+    private static string StatName(int id) => PublicStatName(id) ?? $"Stat {id}";
+
+    private static string? PublicStatName(int id) => id switch
     {
         0 => "Damage", 1 => "Range", 2 => "Cast rate", 4 => "Lifetime", 6 => "Size",
         7 => "Move Speed", 8 => "Max HP", 9 => "Luck", 12 => "Critical Chance",
         13 => "Critical Damage", 14 => "Armor", 15 => "Dodge", 16 => "Health Regeneration",
-        _ => $"Stat {id}"
+        _ => null
     };
 
     // Scope the counterfactual to the chosen core infusion and the current owned element.

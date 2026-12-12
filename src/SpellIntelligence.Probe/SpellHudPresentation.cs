@@ -245,6 +245,7 @@ internal sealed class SpellHudPresentation
         2 => "Necro Whirl",
         5 => "Phantom Blades",
         6 => "Magic Missile",
+        9 => "Hex Bomb",
         11 => "Chthonic Charge",
         17 => "Talon Slash",
         24 => "Wicked Buzzsaw",
