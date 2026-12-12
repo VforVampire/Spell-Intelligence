@@ -15,13 +15,14 @@ internal sealed class UpgradeOfferPresentation
     private readonly UpgradeOffer[] previous = new UpgradeOffer[Limit];
     private readonly int[] previousElement = new int[Limit];
     private readonly string[] rows = new string[Limit];
+    private readonly bool[] configurationRows = new bool[Limit];
     private readonly string[] blocks = new string[Limit];
     private readonly string[] spellBlocks = new string[Limit];
     // One variant per first successful card slot, plus one for no usable spell gain.
     private readonly UpgradeOfferPresentationCache[] variants = new UpgradeOfferPresentationCache[Limit + 1];
     private readonly double[] previousGains = new double[(Limit + 1) * Limit];
     private long tick;
-    private int textCount;
+    private int textCount, rawLines;
     private static readonly long DefenseMaxAge = Stopwatch.Frequency + Stopwatch.Frequency / 4;
     private UpgradeOfferPresentationCache projection;
     private SpellRosterSnapshot projectionRoster;
@@ -69,13 +70,14 @@ internal sealed class UpgradeOfferPresentation
                 previous[i] = offer;
                 previousElement[i] = element;
                 changed = true;
-                rows[i] = Format(i + 1, offer, element);
+                rows[i] = Format(i + 1, offer, element, out configurationRows[i]);
             }
         }
         if (changed)
         {
             Text = offers.Length == 1 ? rows[0] : string.Join("\n", rows, 0, offers.Length);
             textCount = offers.Length;
+            rawLines = textCount;
             projection = default;
             Array.Clear(variants);
             hasDefenseOffer = false;
@@ -83,6 +85,8 @@ internal sealed class UpgradeOfferPresentation
             for (int i = 0; i < offers.Length; i++)
             {
                 UpgradeOffer offer = offers[i];
+                if (configurationRows[i])
+                    rawLines++;
                 hasDefenseOffer |= ArmorProjection.Supports(offer) || MaxHealthProjection.Supports(offer);
                 if (SpellUpgradeContribution.Supports(offer))
                 {
@@ -167,7 +171,7 @@ internal sealed class UpgradeOfferPresentation
     private UpgradeOfferPresentationCache BuildProjection(ArmorProjectionInput? defense, ReadOnlySpan<double> gains, bool hasGain)
     {
         const string spellAssumption = "Base and other inputs fixed.";
-        int spellLines = Count;
+        int spellLines = rawLines;
         if (SpellTargets != 0)
         {
             for (int i = 0; i < Count; i++)
@@ -229,21 +233,29 @@ internal sealed class UpgradeOfferPresentation
         if (Count != 0 && showProjection && now >= defenseTick && now - defenseTick <= DefenseMaxAge &&
             projection.Text is string text)
             return (text, projection.Lines);
-        return Count != 0 && showSpell && projection.SpellText is string spell ? (spell, projection.SpellLines) : (Text, Count);
+        return Count != 0 && showSpell && projection.SpellText is string spell
+            ? (spell, projection.SpellLines) : (Text, Count == 0 ? 0 : rawLines);
     }
 
     private readonly record struct UpgradeOfferPresentationCache(ArmorProjectionInput? Input, string? Text, int Lines,
         string? SpellText, int SpellLines, bool Initialized);
 
-    private static string Format(int slot, UpgradeOffer offer, int ownedElement)
+    private static string Format(int slot, UpgradeOffer offer, int ownedElement, out bool hasConfiguration)
     {
+        hasConfiguration = false;
         string target = offer.Spell < 0 ? "Character" : SpellHudPresentation.DisplayName(offer.Spell);
         if (offer.Kind == UpgradeOfferKind.Infusion)
         {
             string offered = ElementIntelligence.Name(offer.Identifier);
-            return ConditionalInfusion(ownedElement, offer.Identifier) is int next
-                ? $"{slot}. {target} | {offered} \u2192 {ElementIntelligence.Name(next)}"
-                : $"{slot}. {target} | Infuse {offered}";
+            if (!SpellRosterProvider.IsKnownType(offer.Spell) ||
+                ConditionalInfusion(ownedElement, offer.Identifier) is not int next)
+                return $"{slot}. {target} | Infuse {offered}";
+
+            string? configuration = ElementIntelligence.OfferConfiguration(next);
+            hasConfiguration = configuration is not null;
+            return hasConfiguration
+                ? $"{slot}. {target} | {offered} \u2192 {ElementIntelligence.Name(next)}\n   Config | {configuration}"
+                : $"{slot}. {target} | {offered} \u2192 {ElementIntelligence.Name(next)}";
         }
         if (offer.Kind is UpgradeOfferKind.CharacterStat or UpgradeOfferKind.SpellStat &&
             float.IsFinite(offer.Amount) && SpellStoredStats.IsKnownIdentifier(offer.Identifier))

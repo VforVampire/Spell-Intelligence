@@ -9,7 +9,7 @@ internal static class UpgradeOfferTests
             new(UpgradeOfferKind.CharacterStat, -1, 14, 12), default];
         OwnedSpell[] owned = [new(5, 7, 1)];
         hud.Apply(100, offers, owned);
-        Check(hud.Count == 3 && hud.Row(0).EndsWith("Acid \u2192 Acid + Fire") &&
+        Check(hud.Count == 3 && hud.Row(0).Contains("Acid \u2192 Acid + Fire\n   Config | Burn input x0.33, Acid 3s") &&
             hud.Row(1) == "2. Character | Armor input +12" && hud.Row(2) == "3. Other choice",
             "offer slot order, limited conditional result and raw descriptor");
         string row = hud.Row(0), block = hud.Text;
@@ -37,8 +37,81 @@ internal static class UpgradeOfferTests
         CheckRotatingPresentation();
         CheckBatchedUpgradeInputs();
         CheckMaximumOfferLayout();
+        CheckInfusionConfiguration();
         CheckRawFormatting();
         Console.WriteLine("PASS: bounded and expiring upgrade offers, raw stat inputs and conditional infusion identity.");
+    }
+
+    private static void CheckInfusionConfiguration()
+    {
+        int[] cores = [1, 3, 6, 10, 15];
+        int[,] pairs =
+        {
+            { 2, 5, 8, 12, 17 },
+            { 5, 4, 9, 14, 18 },
+            { 8, 9, 7, 13, 19 },
+            { 12, 14, 13, 11, 20 },
+            { 17, 18, 19, 20, 16 }
+        };
+        for (int i = 0; i < cores.Length; i++)
+        {
+            Check(UpgradeOfferPresentation.ConditionalInfusion(0, cores[i]) == cores[i] &&
+                ElementIntelligence.OfferConfiguration(cores[i]) is not null, "uninfused core result");
+            for (int j = 0; j < cores.Length; j++)
+                Check(UpgradeOfferPresentation.ConditionalInfusion(cores[i], cores[j]) == pairs[i, j] &&
+                    ElementIntelligence.OfferConfiguration(pairs[i, j]) is not null, "ordered core pair result");
+        }
+        Check(ElementIntelligence.OfferConfiguration(0) is null && ElementIntelligence.OfferConfiguration(99) is null,
+            "unknown and uninfused results carry no configuration");
+
+        const long now = 120;
+        var hud = new UpgradeOfferPresentation();
+        UpgradeOffer fire = new(UpgradeOfferKind.Infusion, 15, 1, 0);
+        OwnedSpell[] owned = [new(15, 3, 1)];
+        UpgradeOffer[] cards =
+        [
+            fire, new(UpgradeOfferKind.SpellStat, 15, 0, 10),
+            new(UpgradeOfferKind.CharacterStat, -1, 14, 26), new(UpgradeOfferKind.CharacterStat, -1, 8, 100)
+        ];
+        var roster = new SpellRosterSnapshot(now, 1, new(2, 3),
+            new(1, 2, 3, 4, 5, 6, 7, 8, 9), 1, 1, SpellReadStatus.Available);
+        var defense = new DefenseSnapshot(now, 1, 1, new(1, 2, 3, 4, 5, 6, 7), DefenseReason.None,
+            550, 1350, false, DefenseDepletion.Active, DefenseStatGate.Complete,
+            new(DefenseStatStatus.Valid, 112), default, null);
+        StoredSpellStat[] stats = [new(0, StoredStatStatus.Available, 118.5f, 0)];
+        hud.Apply(now, cards, owned);
+        Check(hud.Display(now).Lines == 5 &&
+            hud.Row(0).Contains("Vengeful Sprout | Fire \u2192 Double Fire\n   Config | Burn x0.33 \u2192 x0.45, 3 \u2192 5 at 0.5s"),
+            "configured Fire comparison and shared public recipient");
+        hud.UpdateProjection(roster, defense, SpellStatBatch.Available, 15, stats);
+        var (text, lines) = hud.Display(now);
+        Check(lines == text.Split('\n').Length && text.Contains("+11.85 Damage") &&
+            text.Contains("Conditional Max HP") && text.Contains("Conditional Armor") &&
+            HudLayout.SpellRowsTop + lines * HudLayout.OfferLineHeight <= HudLayout.SpellBottom,
+            "configuration rows preserve mixed projection geometry and semantics");
+        long bytes = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1024; i++)
+        {
+            hud.Apply(now, cards, owned);
+            hud.UpdateProjection(roster, defense, SpellStatBatch.Available, 15, stats);
+        }
+        Check(bytes == GC.GetAllocatedBytesForCurrentThread() && ReferenceEquals(text, hud.Display(now).Text),
+            "unchanged mixed elemental offers allocate no text");
+        Check(hud.Display(now + System.Diagnostics.Stopwatch.Frequency * 2).Lines == 7 &&
+            hud.Display(now + System.Diagnostics.Stopwatch.Frequency * 2).Text.Contains("Config | Burn"),
+            "defense expiry leaves the independently qualified spell presentation and infusion row");
+        owned[0] = owned[0] with { Element = 2 };
+        hud.Apply(now, cards, owned);
+        Check(hud.Display(now).Lines == 4 && hud.Row(0).EndsWith("Infuse Fire"), "double input is unsupported");
+        hud.Apply(now, [fire], [new(17, 1, 1)]);
+        Check(hud.Display(now).Lines == 1 && !hud.Text.Contains("Config"), "non-owned target shows no configuration");
+        hud.Apply(now, [fire with { Identifier = 4 }], [new(15, 3, 1)]);
+        Check(hud.Display(now).Lines == 1 && !hud.Text.Contains("Config"), "non-core offer shows no configuration");
+        hud.Apply(now, [fire with { Identifier = 15 }], [new(15, 3, 15)]);
+        Check(hud.Display(now).Lines == 2 && hud.Text.Contains("Corruption x1.5 \u2192 x2.625") &&
+            !hud.IsFresh(now + 2, 1), "conditional Dark comparison follows ordinary offer expiry");
+        hud.Clear();
+        Check(hud.Display(now).Lines == 0, "closing clears elemental offer visibility");
     }
 
     private static void CheckRawFormatting()

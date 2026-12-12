@@ -247,6 +247,7 @@ internal sealed class SpellHudPresentation
         6 => "Magic Missile",
         9 => "Hex Bomb",
         11 => "Chthonic Charge",
+        15 => "Vengeful Sprout",
         17 => "Talon Slash",
         24 => "Wicked Buzzsaw",
         _ => SpellRosterProvider.Label(type)
