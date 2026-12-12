@@ -58,6 +58,15 @@ internal static class ArmorTransitionTests
         Sample(candidate, 3_000, Defense(2_500, 100), true, new[] { ArmorOffer[0] with { Amount = 16 } });
         Sample(candidate, 3_500, Defense(3_500, 125), false);
         Check(Rows(candidate).Length == 0, "changed descriptors invalidate earlier baseline");
+        UpgradeOffer other = new(UpgradeOfferKind.CharacterStat, -1, 8, 100);
+        foreach (UpgradeOffer[] changed in new UpgradeOffer[][] { [other, ArmorOffer[0]], [ArmorOffer[0]] })
+        {
+            candidate = new(Frequency);
+            Sample(candidate, 1_000, Defense(1_000, 100), true, [ArmorOffer[0], other]);
+            Sample(candidate, 1_500, Defense(1_000, 100), true, changed);
+            Sample(candidate, 2_000, Defense(2_000, 125), false);
+            Check(Rows(candidate).Length == 0, "order and length changes invalidate the original baseline");
+        }
         Sample(candidate, 4_000, Defense(4_000, 100), true);
         Sample(candidate, 7_000, Defense(7_000, 125), false);
         Check(Rows(candidate).Length == 0, "expired attribution window");

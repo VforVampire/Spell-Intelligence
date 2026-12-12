@@ -54,8 +54,10 @@ internal sealed class ArmorTransitionObservation
 
         if (state == OfferObservationState.Offers)
         {
-            if (context is null || firstNotOpenTick.HasValue ||
-                !System.MemoryExtensions.SequenceEqual(observed, offers.AsSpan(0, offerCount)))
+            bool changed = context is null || firstNotOpenTick.HasValue || observed.Length != offerCount;
+            for (int i = 0; !changed && i < offerCount; i++)
+                changed = observed[i] != offers[i];
+            if (changed)
             {
                 Clear();
                 context = current;

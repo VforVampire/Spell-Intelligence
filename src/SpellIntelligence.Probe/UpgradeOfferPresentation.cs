@@ -151,7 +151,10 @@ internal sealed class UpgradeOfferPresentation
         bool hasGain = variant != Limit;
         ref UpgradeOfferPresentationCache cached = ref variants[variant];
         Span<double> cachedGains = previousGains.AsSpan(variant * Limit, Limit);
-        bool refresh = !cached.Initialized || cached.Input != input || !System.MemoryExtensions.SequenceEqual(gains, cachedGains);
+        bool refresh = !cached.Initialized || cached.Input != input;
+        // Both spans have exactly Limit slots. Equals preserves the unavailable NaN sentinel.
+        for (int i = 0; !refresh && i < Limit; i++)
+            refresh = !gains[i].Equals(cachedGains[i]);
         if (refresh)
         {
             gains.CopyTo(cachedGains);

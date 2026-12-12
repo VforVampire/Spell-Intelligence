@@ -376,6 +376,14 @@ internal static class UpgradeOfferTests
         }
         Check(GC.GetAllocatedBytesForCurrentThread() == bytes && hud.ProjectionState == OfferProjectionState.CacheHit &&
             ReferenceEquals(text, hud.Display(roster.Tick).Text), "stable positive offer allocates no managed text");
+        hud.UpdateProjection(roster, default, SpellStatBatch.Available, 17, [stats[0], stats[1] with { Base = .875f }]);
+        Check(hud.ProjectionState == OfferProjectionState.Refreshed &&
+            hud.Display(roster.Tick).Text.Contains("+0.13125 Cast rate"), "a later changed gain refreshes the same variant");
+        hud.UpdateProjection(roster, default, SpellStatBatch.Available, 17, [stats[0]]);
+        Check(hud.ProjectionState == OfferProjectionState.Refreshed &&
+            !hud.Display(roster.Tick).Text.Contains("+0.13125"), "a later unavailable gain replaces the previous number");
+        hud.UpdateProjection(roster, default, SpellStatBatch.Available, 17, [stats[0]]);
+        Check(hud.ProjectionState == OfferProjectionState.CacheHit, "equal NaN slots reuse the cached variant");
         hud.UpdateProjection(roster, default, SpellStatBatch.Available, 17, [stats[0], stats[0], stats[1]]);
         text = hud.Display(roster.Tick).Text;
         Check(!text.Contains("gain +13.8") && text.Contains("+0.1125 Cast rate") &&
