@@ -98,13 +98,15 @@ internal sealed class MissionClockHud
             new("Enemy types (observed)"), new(), new(), new("Defense"), new()
         };
         long now = Stopwatch.GetTimestamp();
-        SetLabel(1, sections.CrablingText(now));
-        SetLabel(2, sections.FleshCrabText(now));
+        var (firstEnemy, secondEnemy) = sections.EnemyText(now);
+        SetLabel(1, firstEnemy);
+        SetLabel(2, secondEnemy);
         SetLabel(4, sections.DefenseText);
 
         DrawRow(0, 84, layout, identityStyle!, 18);
         DrawRow(1, 102, layout, captionStyle!, 32);
-        DrawRow(2, 134, layout, captionStyle!, 32);
+        if (secondEnemy.Length != 0)
+            DrawRow(2, 134, layout, captionStyle!, 32);
         DrawRow(3, 166, layout, identityStyle!, 18);
         DrawRow(4, 184, layout, captionStyle!, 64);
     }

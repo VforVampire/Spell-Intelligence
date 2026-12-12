@@ -9,6 +9,7 @@ internal static class EnemyCatalogTests
         ScanAndIsolation();
         UnifiedRotation();
         UnifiedInvalidation();
+        ExpandedTypes();
         FamilyDiscovery();
         AllIdentifierEncounters();
         Console.WriteLine("PASS: bounded enemy catalog exact-class admission, ranges, freshness, shared visits, isolation and evidence.");
@@ -81,9 +82,10 @@ internal static class EnemyCatalogTests
         catalog.Sample(1, 2, 7, true, ref fixture);
         control.Sample(1, 2, 7, true, ref baseline);
         catalog.PublishFamily(family, 60, 20);
-        Check(!catalog.Faulted && catalog.Snapshot == control.Snapshot &&
+        Check(!catalog.Faulted && catalog.Snapshot.Crabling == control.Snapshot.Crabling &&
+            catalog.Snapshot.Tripod is { HpCount: 1, ContactCount: 0 } && catalog.Snapshot.Snipjaw.HpCount == 0 &&
             fixture.Visited.SequenceEqual(baseline.Visited) && fixture.Visited.Distinct().Count() == 6,
-            "shared scan neither repeats a slot nor changes the catalog on diagnostic contact fault");
+            "shared scan admits guarded HP independently of optional contact faults or rejected receivers");
 
         var failure = new UnifiedRegistry(6, slot => slot == 1
             ? new(EnemyReason.ReadFailed, Archetype: 2) : Standard(slot));
@@ -93,9 +95,8 @@ internal static class EnemyCatalogTests
             catalog.PublishFamily(family, 60, 20);
         }
         family.Latch(2);
-        Check(!family.MayRead(2) && family.MayRead(3) && !family.MayRead(1) && !family.MayRead(4) &&
-            !catalog.Faulted && catalog.Snapshot.Crabling.HpCount == 1,
-            "a candidate-specific diagnostic failure does not block the other candidate or the live catalog");
+        Check(!catalog.Faulted && catalog.Snapshot.Crabling.HpCount == 1,
+            "rejected candidate receipts do not prevent other observed types");
         using var timing = new StringWriter();
         using var summary = new StringWriter();
         using var visits = new StringWriter();
@@ -200,6 +201,56 @@ internal static class EnemyCatalogTests
             Crabling.HpCount: 0 }, "a later run cannot resume a faulted acquisition");
     }
 
+    private static void ExpandedTypes()
+    {
+        Check(Enumerable.Range(-1, 46).Where(EnemyTypeCatalog.Allows).SequenceEqual(new[] { 0, 1, 2, 3 }) &&
+            EnemyTypeCatalog.Label(4).Length == 0, "catalog admits only the four verified linked prefab identities");
+        var acquisition = new EnemyCatalogAcquisition(3);
+        var readings = new[]
+        {
+            Read(2, 1, 1500, 40, 405),
+            Read(2, 2, 1800, 100, 420),
+            Read(3, 3, 2100, 80, 405),
+            Read(3, 4, 1000, 20, 100, CatalogReceiver.Other),
+            Read(2, 5, 1000, 50, 100, CatalogReceiver.Unchecked),
+            Read(16, 6, 1000, 50, 100),
+            Read(43, 7, 1000, 50, 100),
+            Read(3, 8, 1000, 50, 100) with { Archetype = 2 }
+        };
+        var registry = new UnifiedRegistry(readings.Length, slot => readings[slot]);
+        acquisition.Sample(1, 1, 7, true, ref registry);
+        Check(acquisition.Snapshot is
+        {
+            Tripod: { Label: "Tripod", HpCount: 2, EffectiveMaxHp: { Minimum: 1500, Maximum: 1800 },
+                SourceContact: { Minimum: 405, Maximum: 420 } },
+            Snipjaw: { Label: "Snipjaw", HpCount: 1, EffectiveMaxHp.Minimum: 2100 }
+        }, "four rows use exact receiver, matching identity and independent range aggregation");
+
+        readings[0] = Read(3, 1, 2300, 500, null) with { Identity = new EnemyIdentity(1, 22, 33, 44, 3) };
+        readings[1] = new(EnemyReason.EnemyMissing);
+        readings[2] = new(EnemyReason.EnemyMissing);
+        acquisition.Sample(2, 1, 7, true, ref registry);
+        Check(acquisition.Snapshot is
+        {
+            Tripod: { HpCount: 1, EffectiveMaxHp.Minimum: 1800 },
+            Snipjaw: { HpCount: 2, ContactCount: 1, EffectiveMaxHp.Maximum: 2300 }
+        }, "a replacement removes the prior type and does not inherit its contact amount");
+        acquisition.Expire(4);
+        Check(acquisition.Snapshot is { Tripod.HpCount: 0, Snipjaw: { HpCount: 1, ContactCount: 0 } },
+            "unvisited samples expire independently at the deadline");
+        acquisition.Boundary(4, 1, 8);
+        Check(acquisition.Snapshot is { Tripod.HpCount: 0, Snipjaw.HpCount: 0 }, "scene boundary clears all types");
+
+        using var samples = new StringWriter();
+        using var history = new StringWriter();
+        var diagnostics = new EnemyCatalogDiagnostics(string.Empty);
+        diagnostics.Record(acquisition.Snapshot, 0, 0, false);
+        diagnostics.WriteTo(samples, history, acquisition.Catalog);
+        Check(samples.ToString().Contains("tripod_hp_min,tripod_hp_max") && samples.ToString().Contains("snipjaw_hp_min,snipjaw_hp_max") &&
+            history.ToString().Contains("2,2,2,1,") && history.ToString().Contains("3,2,1,1,"),
+            "catalog CSV covers expanded ranges and first witnesses after lifecycle clearing");
+    }
+
     private static void RangesAndEligibility()
     {
         var catalog = new EnemyTypeCatalog(30);
@@ -208,7 +259,7 @@ internal static class EnemyCatalogTests
         catalog.Observe(Read(0, 20, 100, 25, 7));
         catalog.Observe(Read(1, 30, 233, 100, 13));
         catalog.Observe(Read(1, 40, 190, 80, 11));
-        catalog.Observe(Read(2, 50, 1000, 900, 100));
+        catalog.Observe(Read(4, 50, 1000, 900, 100));
         catalog.Observe(Read(1, 60, 1000, 900, 100, CatalogReceiver.Unchecked));
         catalog.Observe(Read(0, 70, 300, 100, 5, CatalogReceiver.Other));
         Publish(catalog);

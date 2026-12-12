@@ -7,7 +7,6 @@ internal sealed class EnemyFamilyDiagnostics
 {
     internal const string Marker = "si-t019-r01-enemy-family-diagnostics";
     internal const int VisitsPerType = 64;
-    private const int TypeCount = 4;
     internal const int IdentifierCount = 44;
     private readonly Encounter[] encounters = new Encounter[IdentifierCount + 1];
     private readonly Receipt[] staged = new Receipt[EnemyCatalogAcquisition.VisitLimit];
@@ -27,7 +26,6 @@ internal sealed class EnemyFamilyDiagnostics
     internal static string? Destination(string root, Func<string, bool> exists)
         => exists(Path.Combine(root, Marker)) ? Path.Combine(root, "SI-T019-R01") : null;
 
-    internal bool MayRead(int id) => Candidate(id) && !PublicationFailed && !types[id].ReadFault;
     internal void Latch(int id) => types[id].ReadFault = true;
     internal void ResetWork()
         => (GuardTicks, GuardBytes, GuardReads, stagedCount, currentReceipt) = (0, 0, 0, 0, -1);
@@ -75,7 +73,7 @@ internal sealed class EnemyFamilyDiagnostics
             }
             foreach (ref readonly EnemyDiscoveryReading reading in readings)
             {
-                if (reading.Archetype is not int id || id < 0 || id >= TypeCount)
+                if (reading.Archetype is not int id || id < 0 || id >= types.Length)
                     continue;
                 Evidence type = types[id];
                 var visit = new Visit(snapshot.Tick, snapshot.Run, snapshot.Scene, reading);
@@ -119,7 +117,7 @@ internal sealed class EnemyFamilyDiagnostics
         {
             ref readonly Encounter e = ref encounters[id];
             string label = id == IdentifierCount ? "unknown" : id.ToString(CultureInfo.InvariantCulture);
-            Evidence? evidence = id < TypeCount ? types[id] : null;
+            Evidence? evidence = id < types.Length ? types[id] : null;
             writer.WriteLine(FormattableString.Invariant(
                 $"{label},{Candidate(id)},{e.Visits},{e.Acquisitions},{e.First},{e.Last},{e.Attempted},{e.Rejected},{evidence?.Eligible ?? 0},{evidence?.Contact ?? 0}"));
         }
@@ -138,7 +136,7 @@ internal sealed class EnemyFamilyDiagnostics
         }
         summary.WriteLine("archetype,visits,eligible,contact_available,contact_faults,overwritten,guard_latched,reason,reason_count");
         visits.WriteLine("archetype,record,tick,run,scene,enemy,hitbox,health,network,receiver,gate,reason,current_hp,max_hp,source_contact,contact_state");
-        for (int id = 0; id < TypeCount; id++)
+        for (int id = 0; id < types.Length; id++)
         {
             Evidence e = types[id];
             for (int reason = 0; reason < e.Reasons.Length; reason++)

@@ -83,12 +83,10 @@ internal struct UnityEnemyRegistry : IEnemyRegistry, IEnemyDiscoveryRegistry
             return new(EnemyReason.EnemyMissing, EnemyGate.EnemyObject);
         int id = (int)enemy.EnemyType;
         recorder.CaptureEncounter(id);
-        if (EnemyTypeCatalog.Allows(id))
-            return ReadDiscoveryScalars(ReadLinked(enemy, id, null, true, out var health), enemy, health);
-        if (!EnemyFamilyDiagnostics.Candidate(id))
+        if (!EnemyTypeCatalog.Allows(id))
             return new(EnemyReason.DifferentArchetype, EnemyGate.Archetype, id);
-        if (!recorder.MayRead(id))
-            return new(EnemyReason.ReadFailed, EnemyGate.Archetype, id);
+        if (!EnemyFamilyDiagnostics.Candidate(id))
+            return ReadDiscoveryScalars(ReadLinked(enemy, id, null, true, out var health), enemy, health);
 
         long started = Stopwatch.GetTimestamp(), allocated = GC.GetAllocatedBytesForCurrentThread();
         bool rejected = true;
@@ -101,7 +99,7 @@ internal struct UnityEnemyRegistry : IEnemyRegistry, IEnemyDiscoveryRegistry
         catch (Exception)
         {
             recorder.Latch(id);
-            return new(EnemyReason.ReadFailed, Archetype: id);
+            throw;
         }
         finally
         {

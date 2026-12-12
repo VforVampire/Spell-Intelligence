@@ -4,15 +4,35 @@ namespace SpellIntelligence;
 
 internal sealed class CombinedHudPresentation
 {
-    private readonly TypeRow crabling = new("Crabling");
-    private readonly TypeRow fleshCrab = new("FleshCrab");
+    private readonly TypeRow[] types = new TypeRow[EnemyTypeCatalog.TypeCount];
+    private readonly int[] displayOrder = new int[EnemyTypeCatalog.TypeCount];
+
+    internal CombinedHudPresentation()
+    {
+        for (int i = 0; i < types.Length; i++)
+            types[i] = new(EnemyTypeCatalog.Label(i));
+    }
     private (float Current, float Maximum)? playerHp;
     private float? armor, dodge, reduction, currentEhp;
 
-    internal (string Health, string Contact) Crabling(long now) => crabling.At(now);
-    internal (string Health, string Contact) FleshCrab(long now) => fleshCrab.At(now);
-    internal string CrablingText(long now) => crabling.TextAt(now);
-    internal string FleshCrabText(long now) => fleshCrab.TextAt(now);
+    internal (string Health, string Contact) EnemyTypeDetails(int index, long now) => types[index].At(now);
+    internal string EnemyTypeText(int index, long now) => types[index].TextAt(now);
+
+    internal (string First, string Second) EnemyText(long now)
+    {
+        string? first = null;
+        foreach (int index in displayOrder)
+        {
+            TypeRow row = types[index];
+            if (!row.IsCurrent(now))
+                continue;
+            if (first is not null)
+                return (first, row.TextAt(now));
+            first = row.TextAt(now);
+        }
+        return (first ?? "No recent observation", string.Empty);
+    }
+
     internal string DefenseText { get; private set; } = "Player HP: --\nArmor: -- | Dodge: --\nArmor-only reduction: --\nArmor-only current EHP: --";
     internal string PlayerHealth { get; private set; } = "Player HP: --";
     internal string PlayerStats { get; private set; } = "Armor: -- | Dodge: --";
@@ -25,13 +45,29 @@ internal sealed class CombinedHudPresentation
         bool hasCatalog = inRun && enemy is { } catalog && catalog.Run == clock.Lifecycle &&
             catalog.Scene == run!.Value.Scene &&
             catalog.Coverage is EnemyDiscoveryCoverage.BoundedPartial or EnemyDiscoveryCoverage.StableCountPass;
-        crabling.Apply(hasCatalog ? enemy!.Value.Crabling : default, clock.Timestamp);
-        fleshCrab.Apply(hasCatalog ? enemy!.Value.FleshCrab : default, clock.Timestamp);
+        UpdateEnemies(hasCatalog ? enemy : null, clock.Timestamp);
 
         bool hasDefense = inRun && defense.Run == clock.Lifecycle && defense.Lifecycle.HasValue &&
             defense.Key.HasValue && defense.Reason == DefenseReason.None &&
             defense.Current is float current && defense.Maximum is float maximum && ValidHp(current, maximum);
         UpdateDefense(hasDefense ? defense : default, hasDefense);
+    }
+
+    private void UpdateEnemies(EnemyCatalogSnapshot? catalog, long now)
+    {
+        for (int i = 0; i < types.Length; i++)
+        {
+            EnemyCatalogType row = catalog?.TypeAt(i) ?? default;
+            types[i].Apply(row, now);
+            int position = i;
+            // Sort newest first, favoring the less commonly shown types on tied acquisition ticks.
+            while (position > 0 && types[displayOrder[position - 1]].LastObserved <= types[i].LastObserved)
+            {
+                displayOrder[position] = displayOrder[position - 1];
+                position--;
+            }
+            displayOrder[position] = i;
+        }
     }
 
     private sealed class TypeRow
@@ -41,6 +77,8 @@ internal sealed class CombinedHudPresentation
         private EnemyObservedRange? hp, contact;
         private string? freshness;
         private long? validBefore;
+        internal long LastObserved { get; private set; } = long.MinValue;
+        internal bool IsCurrent(long now) => validBefore > now;
 
         internal TypeRow(string label)
         {
@@ -53,6 +91,7 @@ internal sealed class CombinedHudPresentation
             EnemyObservedRange? nextHp = row.ValidBefore > now && row.HpCount > 0 &&
                 ValidRange(row.EffectiveMaxHp) && row.EffectiveMaxHp!.Value.Minimum > 0 ? row.EffectiveMaxHp : null;
             validBefore = nextHp.HasValue ? row.ValidBefore : null;
+            LastObserved = nextHp.HasValue ? row.LastObservedTick ?? long.MinValue : long.MinValue;
             if (!nextHp.HasValue)
                 return;
 
@@ -79,9 +118,9 @@ internal sealed class CombinedHudPresentation
         // The paint path only reads cached text. At a deadline it hides the entire affected row
         // until Update can recompute the ranges from surviving identities.
         internal (string Health, string Contact) At(long now) =>
-            validBefore > now ? (healthText!, contactText!) : (empty, string.Empty);
+            IsCurrent(now) ? (healthText!, contactText!) : (empty, string.Empty);
 
-        internal string TextAt(long now) => validBefore > now ? combined! : empty;
+        internal string TextAt(long now) => IsCurrent(now) ? combined! : empty;
 
         private static bool ValidRange(EnemyObservedRange? range) => range is { } value &&
             float.IsFinite(value.Minimum) && float.IsFinite(value.Maximum) &&

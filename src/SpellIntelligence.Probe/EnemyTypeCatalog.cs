@@ -12,13 +12,23 @@ internal readonly record struct EnemyCatalogType(int Archetype, EnemyObservedRan
     int FreshHpCount = 0, int FreshContactCount = 0, long? LastObservedTick = null,
     long? ValidBefore = null)
 {
-    internal string Label => Archetype == 0 ? "Crabling" : "FleshCrab";
+    internal string Label => EnemyTypeCatalog.Label(Archetype);
 }
 
 internal readonly record struct EnemyCatalogSnapshot(long Tick, long Run, int? Scene, int? RegistrySize,
     int PrimaryVisits, int SupplementalVisits, EnemyDiscoveryCoverage Coverage, int Expired, int Evicted,
     EnemyCatalogType Crabling, EnemyCatalogType FleshCrab, int? RotationStart = null, int? RotationNext = null,
-    bool CountChanged = false);
+    bool CountChanged = false, EnemyCatalogType Tripod = default, EnemyCatalogType Snipjaw = default)
+{
+    internal EnemyCatalogType TypeAt(int index) => index switch
+    {
+        0 => Crabling,
+        1 => FleshCrab,
+        2 => Tripod,
+        3 => Snipjaw,
+        _ => throw new ArgumentOutOfRangeException(nameof(index))
+    };
+}
 
 internal readonly record struct EnemyCatalogWitness(long Tick, long Run, int? Scene, EnemyIdentity Identity,
     float MaxHp, float? Contact);
@@ -30,7 +40,9 @@ internal sealed class EnemyTypeCatalog
     internal const int Capacity = 128;
     internal const int FreshnessSeconds = 3;
     private readonly Entry[] entries;
-    private readonly EnemyCatalogHistory[] history = new EnemyCatalogHistory[2];
+    private static readonly string[] Labels = { "Crabling", "FleshCrab", "Tripod", "Snipjaw" };
+    internal const int TypeCount = 4;
+    private readonly EnemyCatalogHistory[] history = new EnemyCatalogHistory[TypeCount];
     private readonly long freshnessTicks;
     private int count, expired, evicted, expiredBetweenSamples;
     private long tick, run, sequence, nextExpiry = long.MaxValue;
@@ -46,9 +58,10 @@ internal sealed class EnemyTypeCatalog
         entries = new Entry[capacity];
     }
 
-    internal static bool Allows(int archetype) => archetype is 0 or 1;
+    internal static bool Allows(int archetype) => (uint)archetype < TypeCount;
+    internal static string Label(int archetype) => Allows(archetype) ? Labels[archetype] : string.Empty;
     internal EnemyCatalogSnapshot Snapshot { get; private set; } =
-        new(0, 0, null, null, 0, 0, EnemyDiscoveryCoverage.NoRun, 0, 0, new(0), new(1));
+        new(0, 0, null, null, 0, 0, EnemyDiscoveryCoverage.NoRun, 0, 0, new(0), new(1), Tripod: new(2), Snipjaw: new(3));
     internal EnemyCatalogHistory History(int archetype) => history[archetype];
 
     internal void Boundary(long now, long lifecycle, int? activeScene)
@@ -141,20 +154,18 @@ internal sealed class EnemyTypeCatalog
     internal void Publish(int? registrySize, int primaryVisits, int supplementalVisits, EnemyDiscoveryCoverage coverage,
         int? rotationStart = null, int? rotationNext = null, bool countChanged = false)
     {
-        TypeAccumulator crabling = default, fleshCrab = default;
+        Span<TypeAccumulator> types = stackalloc TypeAccumulator[TypeCount];
+        types.Clear();
         nextExpiry = long.MaxValue;
         for (int i = 0; i < count; i++)
         {
             ref readonly Entry entry = ref entries[i];
             long expiry = entry.Tick + freshnessTicks;
             nextExpiry = Math.Min(nextExpiry, expiry);
-            if (entry.Identity.Archetype == 0)
-                crabling.Add(entry, tick, expiry);
-            else
-                fleshCrab.Add(entry, tick, expiry);
+            types[entry.Identity.Archetype].Add(entry, tick, expiry);
         }
         Snapshot = new(tick, run, scene, registrySize, primaryVisits, supplementalVisits, coverage, expired, evicted,
-            crabling.Row(0), fleshCrab.Row(1), rotationStart, rotationNext, countChanged);
+            types[0].Row(0), types[1].Row(1), rotationStart, rotationNext, countChanged, types[2].Row(2), types[3].Row(3));
     }
 
     internal void Clear(long now, long lifecycle, int? activeScene, EnemyDiscoveryCoverage coverage,
