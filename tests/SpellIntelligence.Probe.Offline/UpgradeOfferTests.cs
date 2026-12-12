@@ -36,6 +36,7 @@ internal static class UpgradeOfferTests
         CheckSpellEligibility();
         CheckRotatingPresentation();
         CheckBatchedUpgradeInputs();
+        CheckMaximumOfferLayout();
         Console.WriteLine("PASS: bounded and expiring upgrade offers, raw stat inputs and conditional infusion identity.");
     }
 
@@ -267,6 +268,25 @@ internal static class UpgradeOfferTests
         Check(hud.ProjectionState == OfferProjectionState.Ineligible &&
             !hud.Display(roster.Tick).Text.Contains("Conditional stat gain"),
             "unreadable identifier fails the entire batch");
+    }
+
+    private static void CheckMaximumOfferLayout()
+    {
+        var hud = new UpgradeOfferPresentation();
+        var cards = new UpgradeOffer[UpgradeOfferPresentation.Limit];
+        Array.Fill(cards, new UpgradeOffer(UpgradeOfferKind.CharacterStat, -1, 14, 16));
+        long now = System.Diagnostics.Stopwatch.Frequency;
+        var roster = new SpellRosterSnapshot(now, 1, new(2, 3),
+            new(1, 2, 3, 4, 5, 6, 7, 8, 9), 0, 1, SpellReadStatus.Available);
+        var defense = new DefenseSnapshot(now, 1, 1, new(1, 2, 3, 4, 5, 6, 7), DefenseReason.None,
+            550, 1350, false, DefenseDepletion.Active, DefenseStatGate.Complete,
+            new(DefenseStatStatus.Valid, 100), default, null);
+        hud.Apply(now, cards, []);
+        hud.UpdateProjection(roster, defense);
+        var (text, lines) = hud.Display(now);
+        Check(lines == 18 && text.Split('\n').Length == lines &&
+            HudLayout.SpellRowsTop + lines * HudLayout.OfferLineHeight <= HudLayout.SpellBottom,
+            "four projected Armor offers fit the bounded right-edge geometry");
     }
 
     private static void Check(bool value, string message)

@@ -36,7 +36,11 @@ internal sealed class ArmorTransitionObservation
     internal void Observe(in SpellRosterSnapshot roster, in DefenseSnapshot defense, OfferObservationState state,
         ReadOnlySpan<UpgradeOffer> observed)
     {
-        if (state == OfferObservationState.Unavailable || roster.Status != SpellReadStatus.Available ||
+        // Only an Armor offer or an existing baseline can produce a transition.
+        if (state == OfferObservationState.Unavailable ||
+            (state == OfferObservationState.Offers && (observed.Length > offers.Length || !ContainsArmor(observed))) ||
+            (state == OfferObservationState.NotOpen && before is null) ||
+            roster.Status != SpellReadStatus.Available ||
             roster.SceneRun is not RunIdentity scene || roster.Owner is not SpellOwnerKey owner ||
             Read(roster.Tick, roster.Run, owner, defense) is not Reading reading)
         {
@@ -50,11 +54,6 @@ internal sealed class ArmorTransitionObservation
 
         if (state == OfferObservationState.Offers)
         {
-            if (observed.Length > offers.Length || !ContainsArmor(observed))
-            {
-                Clear();
-                return;
-            }
             if (context is null || firstNotOpenTick.HasValue ||
                 !System.MemoryExtensions.SequenceEqual(observed, offers.AsSpan(0, offerCount)))
             {

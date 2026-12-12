@@ -75,8 +75,10 @@ internal sealed class UnityUpgradeObservation
             for (int i = 0; i < count; i++)
             {
                 StoreItem? item = items[i];
-                pointers[i] = item?.Pointer ?? IntPtr.Zero;
-                output[i] = item is null ? default : Read(item, owned);
+                IntPtr pointer = item?.Pointer ?? IntPtr.Zero;
+                pointers[i] = pointer;
+                output[i] = pointer == IntPtr.Zero ? default : ReadExact(pointer, owned);
+                GC.KeepAlive(item);
             }
 
             if (!IsOpen(manager) || !OpenPanel(panel) || manager.storePanel?.Pointer != panel.Pointer ||
@@ -116,23 +118,27 @@ internal sealed class UnityUpgradeObservation
         return expected != IntPtr.Zero && IL2CPP.il2cpp_object_get_class(item.Pointer) == expected;
     }
 
-    private static UpgradeOffer Read(StoreItem item, ReadOnlySpan<OwnedSpell> owned)
+    // StoreItem remains rooted by the caller. Exact class equality has already proved
+    // assignability in each branch. The pinned IntPtr constructors only wrap the object.
+    private static UpgradeOffer ReadExact(IntPtr pointer, ReadOnlySpan<OwnedSpell> owned)
     {
-        IntPtr actual = IL2CPP.il2cpp_object_get_class(item.Pointer);
+        IntPtr actual = IL2CPP.il2cpp_object_get_class(pointer);
         if (actual == IntPtr.Zero)
             return default;
-        if (actual == Il2CppClassPointerStore<SpellImprovementItem>.NativeClassPtr &&
-            item.TryCast<SpellImprovementItem>() is { } spell)
+        if (actual == Il2CppClassPointerStore<SpellImprovementItem>.NativeClassPtr)
         {
+            var spell = new SpellImprovementItem(pointer);
             int type = OwnedType(spell.Configuration, owned);
             return type >= 0 ? new(UpgradeOfferKind.SpellStat, type, (int)spell.Stat, spell.Value) : default;
         }
-        if (actual == Il2CppClassPointerStore<CharacterImprovementItem>.NativeClassPtr &&
-            item.TryCast<CharacterImprovementItem>() is { } player)
-            return new(UpgradeOfferKind.CharacterStat, -1, (int)player.Stat, player.Value);
-        if (actual == Il2CppClassPointerStore<SpellInfusionItem>.NativeClassPtr &&
-            item.TryCast<SpellInfusionItem>() is { } infusion)
+        if (actual == Il2CppClassPointerStore<CharacterImprovementItem>.NativeClassPtr)
         {
+            var player = new CharacterImprovementItem(pointer);
+            return new(UpgradeOfferKind.CharacterStat, -1, (int)player.Stat, player.Value);
+        }
+        if (actual == Il2CppClassPointerStore<SpellInfusionItem>.NativeClassPtr)
+        {
+            var infusion = new SpellInfusionItem(pointer);
             int type = OwnedType(infusion.Configuration, owned), element = (int)infusion.Element;
             return type >= 0 && UpgradeOfferPresentation.IsCore(element)
                 ? new(UpgradeOfferKind.Infusion, type, element, 0) : default;

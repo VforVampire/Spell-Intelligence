@@ -28,9 +28,10 @@ internal static class SpellHudTests
         Check(ReferenceEquals(first, hud.Row(0, 101, 4)) && hud.Row(1, 101, 4).EndsWith("320 / 0.5 / 1") &&
             hud.IsFresh(102, 2) && !hud.IsFresh(104, 2), "rotation populates second spell without relabeling first");
         Check(hud.Row(0, 105, 4) == hud.Row(0) && hud.Row(1, 105, 4) != hud.Row(1), "independent expiration");
+        hud.Apply(snapshot with { Tick = 101 }, roster, SpellStatBatch.Available, 5, values);
         long bytes = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 4096; i++)
-            hud.Apply(snapshot, roster, SpellStatBatch.Available, 5, values);
+            hud.Apply(snapshot with { Tick = 101 }, roster, SpellStatBatch.Available, 5, values);
         Check(GC.GetAllocatedBytesForCurrentThread() == bytes, "steady cached rows allocate no managed bytes");
 
         hud.Apply(snapshot, roster, SpellStatBatch.Changed, 5, values);
@@ -62,6 +63,7 @@ internal static class SpellHudTests
         Check(ElementIntelligence.Name(99) == "Unknown" && ElementIntelligence.ConfigurationLine(99) == "" &&
             ElementIntelligence.ConfigurationLine(16) == "Infusion config | Corruption x2.625", "element fallback and pinned factor");
         CheckRecordedShares();
+        CheckCachedMultilineRows();
         Console.WriteLine("PASS: spell HUD ownership, independent stored detail freshness and compact layout.");
     }
 
@@ -126,6 +128,53 @@ internal static class SpellHudTests
         hud.Clear();
         Check(hud.Count == 0 && hud.RecordedDamageDelta is null, "run exit clears analytics");
     }
+
+    private static void CheckCachedMultilineRows()
+    {
+        long second = System.Diagnostics.Stopwatch.Frequency;
+        var hud = new SpellHudPresentation();
+        var roster = new SpellRosterSnapshot(10 * second, 1, new(4, 7),
+            new(11, 12, 13, 0, 21, 22, 23, 14, 24), SpellRosterProvider.Limit, 1, SpellReadStatus.Available);
+        OwnedSpell[] spells = Enumerable.Range(0, SpellRosterProvider.Limit).Select(i => new OwnedSpell(i, 1, 1)).ToArray();
+        StoredSpellStat[] stats = [new(0, StoredStatStatus.Available, 138, 0)];
+        for (int i = 0; i < spells.Length; i++)
+            hud.Apply(roster, spells, SpellStatBatch.Available, i, stats, 500 + i);
+        string block = hud.CachedRows(roster.Tick)!;
+        Check(block.Split('\n').Length == 2 * SpellRosterProvider.Limit &&
+            block.Split('\n').Where((_, i) => i % 2 == 0).SequenceEqual(spells.Select((_, i) => hud.Row(i))) &&
+            block.Contains("~12.") && HudLayout.SpellRowsTop + HudLayout.SpellRowHeight * spells.Length + 20 <= HudLayout.SpellBottom,
+            "maximum roster block includes all rows and leaves room for infusion text");
+        hud.Apply(roster, spells, SpellStatBatch.Available, spells.Length - 1, stats, 507);
+        Check(ReferenceEquals(block, hud.CachedRows(roster.Tick)), "unchanged combined text is reused");
+        long bytes = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 4096; i++)
+        {
+            hud.Apply(roster, spells, SpellStatBatch.Available, spells.Length - 1, stats, 507);
+            _ = hud.CachedRows(roster.Tick);
+        }
+        Check(GC.GetAllocatedBytesForCurrentThread() == bytes, "steady cache preparation and paint selection allocate nothing");
+        long shareExpired = roster.Tick + 3 * second + 1;
+        Check(hud.CachedRows(shareExpired) is null && hud.Row(0, shareExpired, 5 * second).Contains("Recorded dmg") &&
+            !hud.Row(0, shareExpired, 5 * second).Contains("(~"), "share expires before stored detail");
+
+        long next = roster.Tick + 4 * second;
+        hud.Apply(roster with { Tick = next }, spells, SpellStatBatch.Available, 1, stats, 510);
+        Check(hud.CachedRows(next) is not null && hud.CachedRows(roster.Tick + 5 * second + 1) is null &&
+            hud.Row(0, roster.Tick + 5 * second + 1, 5 * second) == hud.Row(0) &&
+            hud.Row(1, roster.Tick + 5 * second + 1, 5 * second) != hud.Row(1), "fallback preserves independent detail expiry");
+        hud.Apply(roster with { Tick = next + 1 }, spells, SpellStatBatch.Available, 0, stats, 500, prepareBlock: false);
+        Check(hud.CachedRows(next + 1) is null && hud.Row(0, next + 1, 5 * second).Contains("Recorded dmg"),
+            "skip block preparation while offers are shown, preserve row fallback");
+        hud.Apply(roster with { Tick = next + 2, Revision = 2 }, spells, SpellStatBatch.Available, 1, stats, 510);
+        string newBlock = hud.CachedRows(next + 2)!;
+        Check(newBlock.StartsWith(hud.Row(0) + "\n\n") && CountOccurrences(newBlock, "Recorded dmg") == 1,
+            "missing rows reserve spacing and prior revision contributes no details");
+        hud.Clear();
+        Check(hud.CachedRows(next + 2) is null, "clear prevents drawing any prior block");
+    }
+
+    private static int CountOccurrences(string text, string value) =>
+        text.Split(value, StringSplitOptions.None).Length - 1;
 
     private static void Check(bool value, string message)
     {

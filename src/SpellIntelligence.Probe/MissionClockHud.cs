@@ -122,7 +122,7 @@ internal sealed class MissionClockHud
         {
             DrawSpellRow(0, 26, "Offers | Raw input / if chosen", layout, identityStyle!, column: layout.OfferOffset);
             var (offerText, lines) = offers.Display(now);
-            DrawSpellRow(1, 45, offerText, layout, captionStyle!, 16 * lines, layout.OfferOffset);
+            DrawSpellRow(1, HudLayout.SpellRowsTop, offerText, layout, captionStyle!, HudLayout.OfferLineHeight * lines, layout.OfferOffset);
             return true;
         }
         DrawSpellRow(0, 26, spells.Header(now), layout, identityStyle!);
@@ -136,10 +136,14 @@ internal sealed class MissionClockHud
             DrawSpellRow(1, 45, spells.Empty, layout, captionStyle!);
             return false;
         }
-        for (int i = 0; i < spells.Count; i++)
-            DrawSpellRow(i + 1, 45 + 32 * i, spells.Row(i, now, 5 * Stopwatch.Frequency), layout, captionStyle!, 32);
+        if (spells.CachedRows(now) is string block)
+            DrawSpellRow(1, HudLayout.SpellRowsTop, block, layout, captionStyle!, HudLayout.SpellRowHeight * spells.Count);
+        else
+            for (int i = 0; i < spells.Count; i++)
+                DrawSpellRow(i + 1, HudLayout.SpellRowsTop + HudLayout.SpellRowHeight * i,
+                    spells.Row(i, now, SpellHudPresentation.DetailMaxAge), layout, captionStyle!, HudLayout.SpellRowHeight);
         if (spells.Configuration.Length != 0)
-            DrawSpellRow(SpellRosterProvider.Limit + 1, 47 + 32 * spells.Count,
+            DrawSpellRow(SpellRosterProvider.Limit + 1, HudLayout.SpellRowsTop + 2 + HudLayout.SpellRowHeight * spells.Count,
                 spells.Configuration, layout, captionStyle!);
         return false;
     }

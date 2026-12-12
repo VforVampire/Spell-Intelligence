@@ -8,6 +8,9 @@ internal readonly record struct HudLayout(float X, float Y, float Scale, float M
     internal const float SpellOffset = 336f;
     internal const float SpellWidth = 272f;
     internal const float SpellBottom = 334f;
+    internal const int SpellRowsTop = 45;
+    internal const int SpellRowHeight = 32;
+    internal const int OfferLineHeight = 16;
 
     internal static bool TryCreate(float safeX, float safeTop, float width, float height, int clockCharacters,
         out HudLayout layout)

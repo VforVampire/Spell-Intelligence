@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 
 namespace SpellIntelligence;
 
@@ -12,6 +13,13 @@ internal sealed class SpellHudPresentation
     private long? tick;
     private int count;
     private bool knownRoster;
+    private readonly string?[] blockRows = new string?[SpellRosterProvider.Limit];
+    private readonly StringBuilder blockBuilder = new();
+    private string? blockText;
+    private int blockCount;
+    private long blockTick, blockMaxAge;
+    private bool blockReady;
+    internal static readonly long DetailMaxAge = 5 * Stopwatch.Frequency;
     private long? shareOldest;
     private bool zeroShareTotal;
     private static readonly long ShareMaxAge = 3 * Stopwatch.Frequency;
@@ -65,6 +73,9 @@ internal sealed class SpellHudPresentation
         "Spells | Base Dmg / Rate / Size | ~Recorded share";
     internal bool IsFresh(long now, long maxAge) => Fresh(tick, now, maxAge);
 
+    internal string? CachedRows(long now) =>
+        blockReady && Fresh(blockTick, now, blockMaxAge) ? blockText : null;
+
     private static bool Fresh(long? timestamp, long now, long maxAge) =>
         timestamp is long last && now >= last && now - last <= maxAge;
 
@@ -75,12 +86,13 @@ internal sealed class SpellHudPresentation
         tick = null;
         context = default;
         shareOldest = null;
+        blockReady = false;
         RecordedDamageDelta = null;
         Array.Clear(details);
     }
 
     internal void Apply(SpellRosterSnapshot roster, ReadOnlySpan<OwnedSpell> spells, SpellStatBatch status,
-        int? type, ReadOnlySpan<StoredSpellStat> stats, float? recordedDamage = null)
+        int? type, ReadOnlySpan<StoredSpellStat> stats, float? recordedDamage = null, bool prepareBlock = true)
     {
         if (roster.Status != SpellReadStatus.Available || !roster.Owner.HasValue || !roster.SceneRun.HasValue ||
             spells.Length != roster.Count || spells.Length > SpellRosterProvider.Limit)
@@ -137,6 +149,43 @@ internal sealed class SpellHudPresentation
         count = spells.Length;
         knownRoster = true;
         UpdateShares(roster.Tick);
+        blockReady = prepareBlock && count > 1;
+        if (blockReady)
+            CacheRows(roster.Tick);
+    }
+
+    private void CacheRows(long now)
+    {
+        bool changed = blockCount != count;
+        long remaining = Fresh(shareOldest, now, ShareMaxAge) && !zeroShareTotal
+            ? ShareMaxAge - (now - shareOldest!.Value) : DetailMaxAge;
+        for (int i = 0; i < count; i++)
+        {
+            string row = Row(i, now, DetailMaxAge);
+            if (!ReferenceEquals(blockRows[i], row))
+            {
+                blockRows[i] = row;
+                changed = true;
+            }
+            if (Fresh(details[i].Tick, now, DetailMaxAge))
+                remaining = Math.Min(remaining, DetailMaxAge - (now - details[i].Tick!.Value));
+        }
+        if (changed)
+        {
+            blockBuilder.Clear();
+            for (int i = 0; i < count; i++)
+            {
+                if (i > 0)
+                    blockBuilder.Append('\n');
+                blockBuilder.Append(blockRows[i]);
+                if (i + 1 < count && ReferenceEquals(blockRows[i], rows[i]))
+                    blockBuilder.Append('\n');
+            }
+            blockText = blockBuilder.ToString();
+            blockCount = count;
+        }
+        blockTick = now;
+        blockMaxAge = remaining;
     }
 
     private void UpdateShares(long now)

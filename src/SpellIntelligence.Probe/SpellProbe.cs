@@ -92,7 +92,8 @@ internal sealed class SpellProbe
             stored.Clear();
         long statEnd = measure ? Stopwatch.GetTimestamp() : 0;
         long statBytes = measure ? GC.GetAllocatedBytesForCurrentThread() : 0;
-        Presentation.Apply(roster.Snapshot, roster.Rows, stored.Status, stored.Type, stored.Rows, stored.RecordedDamage);
+        Presentation.Apply(roster.Snapshot, roster.Rows, stored.Status, stored.Type, stored.Rows, stored.RecordedDamage,
+            prepareBlock: upgrades?.State != OfferObservationState.Offers);
         long projected = measure ? Stopwatch.GetTimestamp() : 0;
         long projectedBytes = measure ? GC.GetAllocatedBytesForCurrentThread() : 0;
         Offers?.UpdateProjection(roster.Snapshot, defense, stored.Status, stored.Type, stored.Rows);
