@@ -75,11 +75,11 @@ internal sealed class HudDiagnostics
             }
             using StreamWriter writer = Open("paint");
             writer.WriteLine(FormattableString.Invariant($"# start_utc={startUtc:O},total={paint.Total},overwritten={paint.Overwritten}"));
-            writer.WriteLine("elapsed_ms,render_ms,allocated_bytes,detail_visible,detail_draw_ms,detail_draw_bytes");
+            writer.WriteLine("elapsed_ms,render_ms,allocated_bytes,detail_visible,detail_draw_ms,detail_draw_bytes,detail_view");
             for (int i = 0; i < paint.Count; i++)
             {
                 PaintWork row = paint.GetRetained(i);
-                writer.WriteLine(FormattableString.Invariant($"{Ms(row.Timestamp - origin):F3},{Ms(row.Duration):F6},{row.Bytes},{row.Detail.Visible},{Ms(row.Detail.Duration):F6},{row.Detail.Bytes}"));
+                writer.WriteLine(FormattableString.Invariant($"{Ms(row.Timestamp - origin):F3},{Ms(row.Duration):F6},{row.Bytes},{row.Detail.Visible},{Ms(row.Detail.Duration):F6},{row.Detail.Bytes},{row.Detail.View}"));
             }
         }
     }
@@ -95,5 +95,5 @@ internal sealed class HudDiagnostics
     internal readonly record struct ClockWork(ClockSnapshot Snapshot, long Duration, long Bytes,
         long PresentationDuration, long PresentationBytes, long SectionDuration = 0, long SectionBytes = 0);
     internal readonly record struct PaintWork(long Timestamp, long Duration, long Bytes, DetailPaint Detail = default);
-    internal readonly record struct DetailPaint(bool Visible, long Duration, long Bytes);
+    internal readonly record struct DetailPaint(bool Visible, long Duration, long Bytes, IntelligenceView View = IntelligenceView.Closed);
 }

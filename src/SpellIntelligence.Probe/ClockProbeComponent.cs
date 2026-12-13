@@ -20,6 +20,9 @@ public sealed class ClockProbeComponent : MonoBehaviour
     private HudDiagnostics? diagnostics;
     private IntelligenceDetailSwitch? intelligenceSwitch;
     private IntelligenceDetailPresentation? intelligence;
+    private SpellIntelligenceDetail? spellIntelligence;
+    private IntelligenceView activeDetail;
+    private long detailUntil;
     private EnemyProbe? enemyProbe;
     private DefenseProbe? defenseProbe;
     private SpellProbe? spellProbe;
@@ -40,8 +43,9 @@ public sealed class ClockProbeComponent : MonoBehaviour
         hideHud = hidden;
         if (detailControl is not null && !hidden)
         {
-            intelligenceSwitch = new(detailControl, Stopwatch.Frequency, File.Exists);
+            intelligenceSwitch = new(detailControl, Stopwatch.Frequency, IntelligenceDetailSwitch.Read);
             intelligence = new();
+            spellIntelligence = new();
         }
         unityThread = Environment.CurrentManagedThreadId;
         try
@@ -199,7 +203,7 @@ public sealed class ClockProbeComponent : MonoBehaviour
                 SectionBytes = GC.GetAllocatedBytesForCurrentThread() - allocated
             });
         }
-        if (intelligenceSwitch is not null)
+        if (intelligenceSwitch is { } control && (control.Open || control.Due(now)))
             PrepareIntelligence(now, snapshot, run);
     }
 
@@ -211,15 +215,41 @@ public sealed class ClockProbeComponent : MonoBehaviour
         try
         {
             intelligenceSwitch!.Sample(now);
-            if (intelligenceSwitch.Open)
+            IntelligenceSelection selection = intelligenceSwitch.Selection;
+            activeDetail = IntelligenceView.Closed;
+            if (selection.View != IntelligenceView.Closed &&
+                clock.Status == ClockStatus.Available && run is RunIdentity active && clock.Timestamp <= now)
             {
-                intelligence!.Apply(now, clock, run, enemyProbe?.Snapshot, defenseProbe?.Snapshot ?? default,
-                    spellDiagnosticsFault ? default : spellProbe?.Snapshot ?? default,
-                    Stopwatch.Frequency + Stopwatch.Frequency / 2, 3 * Stopwatch.Frequency / 4);
-                hud.PrepareIntelligence(intelligence);
+                long ownerAge = Stopwatch.Frequency + Stopwatch.Frequency / 2;
+                long clockAge = 3 * Stopwatch.Frequency / 4;
+                detailUntil = clock.Timestamp + clockAge;
+                if (now < detailUntil)
+                {
+                    SpellProbe? spell = spellDiagnosticsFault ? null : spellProbe;
+                    if (selection.View == IntelligenceView.Enemy)
+                    {
+                        spellIntelligence!.Clear();
+                        intelligence!.Apply(now, clock, run, enemyProbe?.Snapshot, defenseProbe?.Snapshot ?? default,
+                            spell?.Snapshot ?? default, ownerAge, clockAge);
+                        intelligence.CacheBlock(now);
+                        hud.PrepareIntelligence(intelligence, now);
+                    }
+                    else
+                    {
+                        intelligence!.Clear();
+                        spellIntelligence!.Apply(now, clock, active, selection, spell?.Snapshot ?? default,
+                            spell is null ? default : spell.Owned, spell?.DetailBatch ?? SpellStatBatch.PrerequisiteUnavailable,
+                            spell?.DetailType, spell is null ? default : spell.DetailStats, ownerAge);
+                        hud.PrepareIntelligence(spellIntelligence);
+                    }
+                    activeDetail = selection.View;
+                }
             }
-            else
+            if (activeDetail == IntelligenceView.Closed)
+            {
                 intelligence!.Clear();
+                spellIntelligence!.Clear();
+            }
         }
         catch (Exception error)
         {
@@ -227,22 +257,26 @@ public sealed class ClockProbeComponent : MonoBehaviour
         }
         if (measure)
             diagnostics!.RecordIntelligencePreparation(now, Stopwatch.GetTimestamp() - begin,
-                GC.GetAllocatedBytesForCurrentThread() - bytes, intelligence?.Active == true);
+                GC.GetAllocatedBytesForCurrentThread() - bytes, activeDetail != IntelligenceView.Closed);
     }
 
     private HudDiagnostics.DetailPaint DrawIntelligence(HudLayout layout)
     {
-        if (intelligence?.Active != true || !layout.ShowIntelligence)
+        if (activeDetail == IntelligenceView.Closed || !layout.ShowIntelligence)
             return default;
         long now = Stopwatch.GetTimestamp();
-        if (!intelligence.IsCurrent(now))
+        if (now >= detailUntil)
             return default;
         bool measure = diagnostics is not null;
         long allocated = measure ? GC.GetAllocatedBytesForCurrentThread() : 0;
         long begin = measure ? Stopwatch.GetTimestamp() : 0;
+        IntelligenceView visible = activeDetail;
         try
         {
-            hud.DrawIntelligence(layout, intelligence, now);
+            if (visible == IntelligenceView.Enemy)
+                hud.DrawIntelligence(layout, intelligence!, now);
+            else
+                hud.DrawIntelligence(layout, spellIntelligence!, visible, now);
         }
         catch (Exception error)
         {
@@ -250,12 +284,14 @@ public sealed class ClockProbeComponent : MonoBehaviour
         }
         // A frame with a partial panel still belongs to the visible workload.
         return new(true, measure ? Stopwatch.GetTimestamp() - begin : 0,
-            measure ? GC.GetAllocatedBytesForCurrentThread() - allocated : 0);
+            measure ? GC.GetAllocatedBytesForCurrentThread() - allocated : 0, visible);
     }
 
     private void DisableIntelligence(Exception error)
     {
+        activeDetail = IntelligenceView.Closed;
         intelligence = null;
+        spellIntelligence = null;
         intelligenceSwitch = null;
         log?.LogError($"Intelligence detail disabled ({error.GetType().Name}).");
     }

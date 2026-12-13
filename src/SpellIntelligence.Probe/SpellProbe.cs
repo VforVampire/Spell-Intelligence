@@ -16,6 +16,10 @@ internal sealed class SpellProbe
     internal UpgradeOfferPresentation? Offers => upgrades?.Presentation;
     internal SpellHudPresentation Presentation { get; } = new();
     internal SpellRosterSnapshot Snapshot => roster.Snapshot;
+    internal ReadOnlySpan<OwnedSpell> Owned => roster.Rows;
+    internal SpellStatBatch DetailBatch => stored.Status;
+    internal int? DetailType => stored.Type;
+    internal ReadOnlySpan<StoredSpellStat> DetailStats => stored.Rows;
     internal bool Measuring => diagnostics is not null && !exportFault;
 
     internal SpellProbe(string? directory, bool exportStored, bool observeUpgrades)

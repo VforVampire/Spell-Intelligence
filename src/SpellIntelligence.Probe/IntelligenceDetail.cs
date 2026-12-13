@@ -1,27 +1,84 @@
 using System.Globalization;
+using System.Text;
 
 namespace SpellIntelligence;
 
-// An explicitly armed external file is the only activation input.
+internal enum IntelligenceView { Closed, Enemy, Spell, Element }
+
+internal readonly record struct IntelligenceSelection(IntelligenceView View, int Slot = 0)
+{
+    private static readonly byte[] spellPrefix = Encoding.ASCII.GetBytes("spell ");
+    private static readonly byte[] elementPrefix = Encoding.ASCII.GetBytes("element ");
+
+    // An empty open marker retains the original enemy view. A slot is one-based in the file.
+    internal static IntelligenceSelection Parse(ReadOnlySpan<byte> content)
+    {
+        if (content.IsEmpty)
+            return new(IntelligenceView.Enemy);
+        if (content[^1] == '\n')
+            content = content[..^1];
+        if (!content.IsEmpty && content[^1] == '\r')
+            content = content[..^1];
+        if (content.IsEmpty || content[^1] is < (byte)'1' or > (byte)'8')
+            return default;
+        int slot = content[^1] - (byte)'1';
+        if (System.MemoryExtensions.SequenceEqual<byte>(content[..^1], spellPrefix))
+            return new(IntelligenceView.Spell, slot);
+        return System.MemoryExtensions.SequenceEqual<byte>(content[..^1], elementPrefix) ? new(IntelligenceView.Element, slot) : default;
+    }
+}
+
+// An explicitly armed external file is the only panel input.
 internal sealed class IntelligenceDetailSwitch
 {
-    internal const string ArmMarker = "si-t042-intelligence-detail-control";
-    internal const string OpenMarker = "si-t042-intelligence-detail-open";
+    internal const string ArmMarker = "si-t043-intelligence-detail-control";
+    internal const string OpenMarker = "si-t043-intelligence-detail-open";
     private readonly long interval;
     private readonly string path;
-    private readonly Func<string, bool> exists;
+    private readonly Func<string, IntelligenceSelection> read;
     private long? last;
-    internal bool Open { get; private set; }
+    internal IntelligenceSelection Selection { get; private set; }
+    internal bool Open => Selection.View != IntelligenceView.Closed;
 
-    internal IntelligenceDetailSwitch(string path, long interval, Func<string, bool> exists)
-        => (this.path, this.interval, this.exists) = (path, interval, exists);
+    internal IntelligenceDetailSwitch(string path, long interval, Func<string, IntelligenceSelection> read)
+        => (this.path, this.interval, this.read) = (path, interval, read);
+
+    internal bool Due(long now) => last is not long previous || now - previous >= interval;
 
     internal void Sample(long now)
     {
-        if (last is long previous && now - previous < interval)
+        if (!Due(now))
             return;
         last = now;
-        Open = exists(path);
+        Selection = read(path);
+    }
+
+    internal static IntelligenceSelection Read(string path)
+    {
+        if (!File.Exists(path))
+            return default;
+        try
+        {
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            Span<byte> data = stackalloc byte[12];
+            int total = 0;
+            while (total < data.Length)
+            {
+                int read = file.Read(data[total..]);
+                if (read == 0)
+                    return IntelligenceSelection.Parse(data[..total]);
+                total += read;
+            }
+            return default;
+        }
+        catch (IOException)
+        {
+            return default;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return default;
+        }
     }
 }
 
@@ -35,6 +92,10 @@ internal sealed class IntelligenceDetailPresentation
     private readonly Row[] rows = new Row[EnemyTypeCatalog.TypeCount];
     private long contextUntil;
     private long armorUntil;
+    private readonly string?[] blockRows = new string?[EnemyTypeCatalog.TypeCount];
+    private readonly StringBuilder builder = new();
+    private string? combined, previousPlaceholder;
+    private long combinedUntil;
     internal bool Active { get; private set; }
     internal string Placeholder { get; private set; } = Pending;
 
@@ -91,6 +152,40 @@ internal sealed class IntelligenceDetailPresentation
         }
     }
 
+    internal void CacheBlock(long now)
+    {
+        bool changed = combined is null || previousPlaceholder != Placeholder;
+        previousPlaceholder = Placeholder;
+        combinedUntil = contextUntil;
+        bool any = false;
+        for (int i = 0; i < rows.Length; i++)
+        {
+            string? text = null;
+            if (HasRow(i, now))
+            {
+                any = true;
+                bool estimate = HasEstimate(i, now);
+                text = Text(i, estimate);
+                combinedUntil = Math.Min(combinedUntil, rows[i].ValidBefore);
+                if (estimate)
+                    combinedUntil = Math.Min(combinedUntil, armorUntil);
+            }
+            changed |= !ReferenceEquals(text, blockRows[i]);
+            blockRows[i] = text;
+        }
+        if (!changed)
+            return;
+        builder.Clear().AppendLine(Heading);
+        if (!any)
+            builder.AppendLine(Placeholder);
+        foreach (string? row in blockRows)
+            if (row is not null)
+                builder.AppendLine(row);
+        combined = builder.Append(Footer).ToString();
+    }
+
+    internal string? CachedBlock(long now) => IsCurrent(now) && now < combinedUntil ? combined : null;
+
     internal bool IsCurrent(long now) => Active && now < contextUntil;
     internal bool HasRow(int index, long now) => IsCurrent(now) && now < rows[index].ValidBefore;
     internal bool HasEstimate(int index, long now) => HasRow(index, now) && now < armorUntil && rows[index].Estimate.HasValue;
@@ -126,7 +221,7 @@ internal sealed class IntelligenceDetailPresentation
         value.Maximum >= value.Minimum;
 
     private static string Format(EnemyObservedRange range) => range.IsSingle ? Number(range.Minimum) :
-        $"{Number(range.Minimum)}–{Number(range.Maximum)}";
+        $"{Number(range.Minimum)}\u2013{Number(range.Maximum)}";
     private static string Number(float value) => value.ToString("G5", CultureInfo.InvariantCulture);
 
     private struct Row

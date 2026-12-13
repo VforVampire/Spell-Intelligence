@@ -22,7 +22,7 @@ internal static class IntelligenceDetailTests
     {
         bool file = false;
         int calls = 0;
-        var toggle = new IntelligenceDetailSwitch("control", 100, path => { Check(path == "control", "only named marker"); calls++; return file; });
+        var toggle = new IntelligenceDetailSwitch("control", 100, path => { Check(path == "control", "only named marker"); calls++; return file ? new(IntelligenceView.Enemy) : default; });
         Check(!toggle.Open && calls == 0, "initial state is closed");
         toggle.Sample(0);
         file = true;
@@ -38,7 +38,7 @@ internal static class IntelligenceDetailTests
         Apply(display);
         for (int i = 0; i < EnemyTypeCatalog.TypeCount; i++)
             Check(display.HasRow(i, 100), "all four valid types are available");
-        Check(display.Text(0, true)!.Contains("Source contact: 390–405\nArmor-only estimate: 249.2–258.78"),
+        Check(display.Text(0, true)!.Contains("Source contact: 390\u2013405\nArmor-only estimate: 249.2\u2013258.78"),
             "source and conditional estimate are independently labeled");
         Check(!display.HasEstimate(1, 100) && display.Text(1, false)!.Contains("Source contact: unavailable"),
             "missing contact preserves observed HP");
@@ -64,6 +64,17 @@ internal static class IntelligenceDetailTests
         display.Apply(100, Clock with { Status = ClockStatus.Unavailable }, null, Catalog, Defense, Roster, 150, 250);
         Check(!display.Active && !display.HasRow(0, 100), "run exit clears detail visibility");
         Apply(display);
+        display.CacheBlock(100);
+        string? block = display.CachedBlock(100);
+        Check(block is not null && block.Contains("Snipjaw") && block.Contains("Armor-only estimate: 0"), "combined full selected enemy panel");
+        display.CacheBlock(101);
+        Check(ReferenceEquals(block, display.CachedBlock(101)) && display.CachedBlock(240) is null &&
+            display.HasRow(0, 240), "combined block invalidates at earliest deadline and unaffected fallback survives");
+        var armorDeadline = Roster with { Tick = 95 };
+        display.Apply(100, Clock, Run, Catalog, Defense, armorDeadline, 100, 250);
+        display.CacheBlock(100);
+        Check(display.CachedBlock(195) is null && display.HasRow(0, 195) && !display.HasEstimate(0, 195),
+            "independent armor expiry forces safer fallback without dropping enemy HP");
         display.Clear();
         Check(!display.Active && !display.HasEstimate(0, 100), "closing the panel masks prepared estimates");
 
@@ -102,6 +113,14 @@ internal static class IntelligenceDetailTests
             telemetry.RecordPaint(new(2, 200, 3), true, new(true, 50, 0));
             telemetry.RecordIntelligencePreparation(1, 9, 0, false);
             telemetry.RecordIntelligencePreparation(2, 35, 4, true);
+            string selectorPath = Path.Combine(output, "selector");
+            Check(IntelligenceDetailSwitch.Read(selectorPath) == default, "missing control is closed");
+            File.WriteAllBytes(selectorPath, Array.Empty<byte>());
+            Check(IntelligenceDetailSwitch.Read(selectorPath) == new IntelligenceSelection(IntelligenceView.Enemy), "empty file opens enemies");
+            File.WriteAllText(selectorPath, "element 4\r\n");
+            Check(IntelligenceDetailSwitch.Read(selectorPath) == new IntelligenceSelection(IntelligenceView.Element, 3), "bounded CRLF selector");
+            File.WriteAllText(selectorPath, "element 4          ");
+            Check(IntelligenceDetailSwitch.Read(selectorPath) == default, "oversized control is closed");
             telemetry.Export(0);
             string full = File.ReadAllText(Directory.GetFiles(output, "*paint-full-*.csv").Single());
             string detail = File.ReadAllText(Directory.GetFiles(output, "*paint-detail-full-*.csv").Single());
@@ -129,19 +148,23 @@ internal static class IntelligenceDetailTests
         for (int i = 0; i < 30_000; i++)
         {
             Apply(display);
-            _ = Select(display);
+            display.CacheBlock(100);
+            _ = display.CachedBlock(100);
         }
         for (int repeat = 0; repeat < 5; repeat++)
         {
             long bytes = GC.GetAllocatedBytesForCurrentThread(), start = Stopwatch.GetTimestamp();
             for (int i = 0; i < iterations; i++)
+            {
                 Apply(display);
+                display.CacheBlock(100);
+            }
             long elapsed = Stopwatch.GetTimestamp() - start, preparationBytes = GC.GetAllocatedBytesForCurrentThread() - bytes;
             bytes = GC.GetAllocatedBytesForCurrentThread();
             start = Stopwatch.GetTimestamp();
             int selected = 0;
             for (int i = 0; i < iterations; i++)
-                selected += Select(display);
+                selected += display.CachedBlock(100)!.Length;
             long draw = Stopwatch.GetTimestamp() - start, selectionBytes = GC.GetAllocatedBytesForCurrentThread() - bytes;
             Check(selected > 0, "consume paint selection result");
             Console.WriteLine(FormattableString.Invariant($"{elapsed * 1e9 / Stopwatch.Frequency / iterations:F1},{preparationBytes},{draw * 1e9 / Stopwatch.Frequency / iterations:F1},{selectionBytes}"));

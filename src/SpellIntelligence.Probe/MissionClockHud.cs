@@ -20,6 +20,8 @@ internal sealed class MissionClockHud
     private string? lastText;
     private float fontScale;
     private GUIContent? intelligenceHeading, intelligenceFooter, intelligenceEmpty, intelligencePending;
+    private GUIContent? intelligenceBlock, spellBlock, spellFallback, spellUnavailable, elementUnavailable;
+    private string? lastIntelligenceBlock, lastSpellBlock, lastSpellFallback;
     private GUIContent[]? observedLabels, estimatedLabels;
     private readonly string?[] lastObservedLabels = new string?[EnemyTypeCatalog.TypeCount];
     private readonly string?[] lastEstimatedLabels = new string?[EnemyTypeCatalog.TypeCount];
@@ -95,12 +97,13 @@ internal sealed class MissionClockHud
         }
     }
 
-    internal void PrepareIntelligence(IntelligenceDetailPresentation details)
+    internal void PrepareIntelligence(IntelligenceDetailPresentation details, long now)
     {
         if (!details.Active)
             return;
         if (intelligenceHeading is null)
         {
+            intelligenceBlock = new();
             intelligenceHeading = new(IntelligenceDetailPresentation.Heading);
             intelligenceFooter = new(IntelligenceDetailPresentation.Footer);
             intelligenceEmpty = new(IntelligenceDetailPresentation.Empty);
@@ -113,12 +116,48 @@ internal sealed class MissionClockHud
                 estimatedLabels[i] = new();
             }
         }
+        Bind(intelligenceBlock!, ref lastIntelligenceBlock, details.CachedBlock(now));
         for (int i = 0; i < EnemyTypeCatalog.TypeCount; i++)
         {
             Bind(observedLabels![i], ref lastObservedLabels[i], details.Text(i, false));
             Bind(estimatedLabels![i], ref lastEstimatedLabels[i], details.Text(i, true));
         }
     }
+
+    internal void PrepareIntelligence(SpellIntelligenceDetail details)
+    {
+        if (spellBlock is null)
+        {
+            spellBlock = new();
+            spellFallback = new();
+            spellUnavailable = new("Spell intelligence\nOwned spell sample unavailable.");
+            elementUnavailable = new("Element intelligence\nOwned spell sample unavailable.");
+        }
+        Bind(spellBlock, ref lastSpellBlock, details.Primary);
+        Bind(spellFallback!, ref lastSpellFallback, details.Fallback);
+    }
+
+    internal void DrawIntelligence(HudLayout layout, SpellIntelligenceDetail details, IntelligenceView view, long now)
+    {
+        GUIContent label = !details.IsCurrent(now)
+            ? view == IntelligenceView.Element ? elementUnavailable! : spellUnavailable!
+            : view == IntelligenceView.Spell && details.HasStats(now, SpellHudPresentation.DetailMaxAge)
+                ? spellBlock! : spellFallback!;
+        Color previous = GUI.color;
+        try
+        {
+            GUI.color = Color.white;
+            DrawIntelligenceBlock(layout, label);
+        }
+        finally
+        {
+            GUI.color = previous;
+        }
+    }
+
+    private void DrawIntelligenceBlock(HudLayout layout, GUIContent label)
+        => DrawIntelligenceLabel(layout, label, captionStyle!, HudLayout.IntelligenceTop,
+            HudLayout.IntelligenceBottom - HudLayout.IntelligenceTop);
 
     private static void Bind(GUIContent label, ref string? current, string? text)
     {
@@ -134,6 +173,12 @@ internal sealed class MissionClockHud
         try
         {
             GUI.color = Color.white;
+            if (details.CachedBlock(now) is not null)
+            {
+                DrawIntelligenceBlock(layout, intelligenceBlock!);
+                return;
+            }
+            // Update prepares a new block later; respect individual deadlines in the interim.
             float top = HudLayout.IntelligenceTop;
             DrawIntelligenceLabel(layout, intelligenceHeading!, identityStyle!, top, 18);
             top += 20;

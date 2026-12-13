@@ -85,6 +85,7 @@ DefenseProbeTests.Run();
 StartupProfilerTests.Run();
 CombinedHudTests.Run();
 IntelligenceDetailTests.RunTests();
+SpellIntelligenceDetailTests.Run();
 SpellFoundationTests.RunTests();
 SpellHudTests.Run();
 UpgradeOfferTests.Run();
