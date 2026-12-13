@@ -1,5 +1,11 @@
 using SpellIntelligence;
 
+if (args is ["--detail-benchmark"])
+{
+    IntelligenceDetailTests.Benchmark();
+    return;
+}
+
 var first = new RunIdentity(1, 10);
 var second = new RunIdentity(2, 11);
 var provider = new MissionClockProvider();
@@ -78,6 +84,7 @@ EnemyCatalogTests.Run();
 DefenseProbeTests.Run();
 StartupProfilerTests.Run();
 CombinedHudTests.Run();
+IntelligenceDetailTests.RunTests();
 SpellFoundationTests.RunTests();
 SpellHudTests.Run();
 UpgradeOfferTests.Run();

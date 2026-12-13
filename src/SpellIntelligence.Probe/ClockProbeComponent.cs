@@ -18,6 +18,8 @@ public sealed class ClockProbeComponent : MonoBehaviour
     private readonly MissionClockProvider provider = new();
     private readonly SampleCadence cadence = new((Stopwatch.Frequency + 3) / 4);
     private HudDiagnostics? diagnostics;
+    private IntelligenceDetailSwitch? intelligenceSwitch;
+    private IntelligenceDetailPresentation? intelligence;
     private EnemyProbe? enemyProbe;
     private DefenseProbe? defenseProbe;
     private SpellProbe? spellProbe;
@@ -31,11 +33,16 @@ public sealed class ClockProbeComponent : MonoBehaviour
 
     internal void Configure(ManualLogSource logger, HudDiagnostics? recorder, bool hidden,
         string? defenseDirectory, string? catalogDirectory, string? familyDirectory,
-        string? spellDirectory, bool readStoredSpells, bool observeUpgrades)
+        string? spellDirectory, bool readStoredSpells, bool observeUpgrades, string? detailControl)
     {
         log = logger;
         diagnostics = recorder;
         hideHud = hidden;
+        if (detailControl is not null && !hidden)
+        {
+            intelligenceSwitch = new(detailControl, Stopwatch.Frequency, File.Exists);
+            intelligence = new();
+        }
         unityThread = Environment.CurrentManagedThreadId;
         try
         {
@@ -192,6 +199,65 @@ public sealed class ClockProbeComponent : MonoBehaviour
                 SectionBytes = GC.GetAllocatedBytesForCurrentThread() - allocated
             });
         }
+        if (intelligenceSwitch is not null)
+            PrepareIntelligence(now, snapshot, run);
+    }
+
+    private void PrepareIntelligence(long now, ClockSnapshot clock, RunIdentity? run)
+    {
+        bool measure = diagnostics is not null;
+        long bytes = measure ? GC.GetAllocatedBytesForCurrentThread() : 0;
+        long begin = measure ? Stopwatch.GetTimestamp() : 0;
+        try
+        {
+            intelligenceSwitch!.Sample(now);
+            if (intelligenceSwitch.Open)
+            {
+                intelligence!.Apply(now, clock, run, enemyProbe?.Snapshot, defenseProbe?.Snapshot ?? default,
+                    spellDiagnosticsFault ? default : spellProbe?.Snapshot ?? default,
+                    Stopwatch.Frequency + Stopwatch.Frequency / 2, 3 * Stopwatch.Frequency / 4);
+                hud.PrepareIntelligence(intelligence);
+            }
+            else
+                intelligence!.Clear();
+        }
+        catch (Exception error)
+        {
+            DisableIntelligence(error);
+        }
+        if (measure)
+            diagnostics!.RecordIntelligencePreparation(now, Stopwatch.GetTimestamp() - begin,
+                GC.GetAllocatedBytesForCurrentThread() - bytes, intelligence?.Active == true);
+    }
+
+    private HudDiagnostics.DetailPaint DrawIntelligence(HudLayout layout)
+    {
+        if (intelligence?.Active != true || !layout.ShowIntelligence)
+            return default;
+        long now = Stopwatch.GetTimestamp();
+        if (!intelligence.IsCurrent(now))
+            return default;
+        bool measure = diagnostics is not null;
+        long allocated = measure ? GC.GetAllocatedBytesForCurrentThread() : 0;
+        long begin = measure ? Stopwatch.GetTimestamp() : 0;
+        try
+        {
+            hud.DrawIntelligence(layout, intelligence, now);
+        }
+        catch (Exception error)
+        {
+            DisableIntelligence(error);
+        }
+        // A frame with a partial panel still belongs to the visible workload.
+        return new(true, measure ? Stopwatch.GetTimestamp() - begin : 0,
+            measure ? GC.GetAllocatedBytesForCurrentThread() - allocated : 0);
+    }
+
+    private void DisableIntelligence(Exception error)
+    {
+        intelligence = null;
+        intelligenceSwitch = null;
+        log?.LogError($"Intelligence detail disabled ({error.GetType().Name}).");
     }
 
     private ClockSnapshot SampleWithReceiver(long now, out RunManager? receiver)
@@ -253,15 +319,17 @@ public sealed class ClockProbeComponent : MonoBehaviour
             {
                 if (diagnostics is null)
                 {
-                    hud.Draw(text, sections, spellProbe?.Presentation, spellProbe?.Offers);
+                    hud.Draw(text, sections, spellProbe?.Presentation, spellProbe?.Offers, out HudLayout bareLayout);
+                    DrawIntelligence(bareLayout);
                     return;
                 }
 
                 long beforePaint = GC.GetAllocatedBytesForCurrentThread();
                 long paintBegin = Stopwatch.GetTimestamp();
-                bool offersVisible = hud.Draw(text, sections, spellProbe?.Presentation, spellProbe?.Offers);
+                bool offersVisible = hud.Draw(text, sections, spellProbe?.Presentation, spellProbe?.Offers, out HudLayout layout);
+                HudDiagnostics.DetailPaint extra = DrawIntelligence(layout);
                 diagnostics.RecordPaint(new(paintBegin, Stopwatch.GetTimestamp() - paintBegin,
-                    GC.GetAllocatedBytesForCurrentThread() - beforePaint), offersVisible);
+                    GC.GetAllocatedBytesForCurrentThread() - beforePaint), offersVisible, extra);
                 return;
             }
 
@@ -269,9 +337,12 @@ public sealed class ClockProbeComponent : MonoBehaviour
             long begin = Stopwatch.GetTimestamp();
             bool detail = profiler!.BeginPaint(repaint, gateBegin, gateEnd, begin);
             bool returned = false, profileOffersVisible = false;
+            HudDiagnostics.DetailPaint profileExtra = default;
             try
             {
-                profileOffersVisible = hud.Draw(text, sections, spellProbe?.Presentation, spellProbe?.Offers, detail ? profiler : null);
+                profileOffersVisible = hud.Draw(text, sections, spellProbe?.Presentation, spellProbe?.Offers,
+                    out HudLayout profileLayout, detail ? profiler : null);
+                profileExtra = DrawIntelligence(profileLayout);
                 returned = true;
             }
             finally
@@ -281,7 +352,7 @@ public sealed class ClockProbeComponent : MonoBehaviour
                 if (detail)
                     profiler!.FinishPaint(begin, end, allocated, returned);
                 if (returned)
-                    diagnostics?.RecordPaint(new(begin, end - begin, allocated), profileOffersVisible);
+                    diagnostics?.RecordPaint(new(begin, end - begin, allocated), profileOffersVisible, profileExtra);
             }
         }
         catch (Exception error)

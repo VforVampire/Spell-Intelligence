@@ -19,14 +19,18 @@ internal sealed class MissionClockHud
     private readonly string?[] lastSpells = new string?[SpellRosterProvider.Limit + 2];
     private string? lastText;
     private float fontScale;
+    private GUIContent? intelligenceHeading, intelligenceFooter, intelligenceEmpty, intelligencePending;
+    private GUIContent[]? observedLabels, estimatedLabels;
+    private readonly string?[] lastObservedLabels = new string?[EnemyTypeCatalog.TypeCount];
+    private readonly string?[] lastEstimatedLabels = new string?[EnemyTypeCatalog.TypeCount];
 
     public bool Draw(string text, CombinedHudPresentation sections, SpellHudPresentation? spells,
-        UpgradeOfferPresentation? offers, StartupProfiler? profiler = null)
+        UpgradeOfferPresentation? offers, out HudLayout layout, StartupProfiler? profiler = null)
     {
         profiler?.Mark(PaintStep.DrawEntry);
         Rect safe = Screen.safeArea;
         profiler?.Mark(PaintStep.SafeArea);
-        if (!HudLayout.TryCreate(safe.x, Screen.height - safe.yMax, safe.width, safe.height, text.Length, out HudLayout layout))
+        if (!HudLayout.TryCreate(safe.x, Screen.height - safe.yMax, safe.width, safe.height, text.Length, out layout))
             return false;
 
         float scale = layout.Scale;
@@ -89,6 +93,78 @@ internal sealed class MissionClockHud
             GUI.color = previous;
             profiler?.Mark(PaintStep.ColorRestore);
         }
+    }
+
+    internal void PrepareIntelligence(IntelligenceDetailPresentation details)
+    {
+        if (!details.Active)
+            return;
+        if (intelligenceHeading is null)
+        {
+            intelligenceHeading = new(IntelligenceDetailPresentation.Heading);
+            intelligenceFooter = new(IntelligenceDetailPresentation.Footer);
+            intelligenceEmpty = new(IntelligenceDetailPresentation.Empty);
+            intelligencePending = new(IntelligenceDetailPresentation.Pending);
+            observedLabels = new GUIContent[EnemyTypeCatalog.TypeCount];
+            estimatedLabels = new GUIContent[EnemyTypeCatalog.TypeCount];
+            for (int i = 0; i < observedLabels.Length; i++)
+            {
+                observedLabels[i] = new();
+                estimatedLabels[i] = new();
+            }
+        }
+        for (int i = 0; i < EnemyTypeCatalog.TypeCount; i++)
+        {
+            Bind(observedLabels![i], ref lastObservedLabels[i], details.Text(i, false));
+            Bind(estimatedLabels![i], ref lastEstimatedLabels[i], details.Text(i, true));
+        }
+    }
+
+    private static void Bind(GUIContent label, ref string? current, string? text)
+    {
+        if (ReferenceEquals(current, text))
+            return;
+        label.text = text ?? string.Empty;
+        current = text;
+    }
+
+    internal void DrawIntelligence(HudLayout layout, IntelligenceDetailPresentation details, long now)
+    {
+        Color previous = GUI.color;
+        try
+        {
+            GUI.color = Color.white;
+            float top = HudLayout.IntelligenceTop;
+            DrawIntelligenceLabel(layout, intelligenceHeading!, identityStyle!, top, 18);
+            top += 20;
+            for (int i = 0; i < EnemyTypeCatalog.TypeCount; i++)
+            {
+                if (!details.HasRow(i, now))
+                    continue;
+                GUIContent label = details.HasEstimate(i, now) ? estimatedLabels![i] : observedLabels![i];
+                DrawIntelligenceLabel(layout, label, captionStyle!, top, HudLayout.IntelligenceRowHeight);
+                top += HudLayout.IntelligenceRowHeight;
+            }
+            if (top == HudLayout.IntelligenceTop + 20)
+            {
+                GUIContent missing = details.Placeholder == IntelligenceDetailPresentation.Empty
+                    ? intelligenceEmpty! : intelligencePending!;
+                DrawIntelligenceLabel(layout, missing, captionStyle!, top, 18);
+                top += 20;
+            }
+            DrawIntelligenceLabel(layout, intelligenceFooter!, captionStyle!, top, 48);
+        }
+        finally
+        {
+            GUI.color = previous;
+        }
+    }
+
+    private static void DrawIntelligenceLabel(HudLayout layout, GUIContent label, GUIStyle style, float top, int height)
+    {
+        float scale = layout.Scale;
+        var bounds = new Rect(layout.X + 12 * scale, layout.Y + top * scale, HudLayout.DetailWidth * scale, height * scale);
+        GUI.Label(bounds, label, style);
     }
 
     private void DrawSections(HudLayout layout, CombinedHudPresentation sections)

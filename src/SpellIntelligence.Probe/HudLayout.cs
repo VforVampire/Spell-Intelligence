@@ -1,10 +1,13 @@
 namespace SpellIntelligence;
 
 internal readonly record struct HudLayout(float X, float Y, float Scale, float MissionWidth, bool ShowDetails,
-    bool ShowSpells, float OfferOffset)
+    bool ShowSpells, float OfferOffset, bool ShowIntelligence)
 {
     internal const float DetailWidth = 320f;
     internal const float DetailBottom = 250f;
+    internal const int IntelligenceTop = 254;
+    internal const int IntelligenceRowHeight = 47;
+    internal const int IntelligenceBottom = IntelligenceTop + 20 + 4 * IntelligenceRowHeight + 48;
     internal const float SpellOffset = 336f;
     internal const float SpellWidth = 272f;
     internal const float SpellBottom = 334f;
@@ -25,7 +28,8 @@ internal readonly record struct HudLayout(float X, float Y, float Scale, float M
         bool showSpells = showDetails && width >= (SpellOffset + SpellWidth + 24) * scale &&
             height >= (58 + SpellBottom + 12) * scale;
         layout = new(safeX + 12 * scale, safeTop + 58 * scale, scale, mission, showDetails, showSpells,
-            width / scale - SpellWidth - 24);
+            width / scale - SpellWidth - 24,
+            showDetails && height >= (58 + IntelligenceBottom + 12) * scale);
         return true;
     }
 }

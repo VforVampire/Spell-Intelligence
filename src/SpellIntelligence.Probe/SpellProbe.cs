@@ -15,6 +15,7 @@ internal sealed class SpellProbe
     private readonly ArmorTransitionObservation? armorTransitions;
     internal UpgradeOfferPresentation? Offers => upgrades?.Presentation;
     internal SpellHudPresentation Presentation { get; } = new();
+    internal SpellRosterSnapshot Snapshot => roster.Snapshot;
     internal bool Measuring => diagnostics is not null && !exportFault;
 
     internal SpellProbe(string? directory, bool exportStored, bool observeUpgrades)

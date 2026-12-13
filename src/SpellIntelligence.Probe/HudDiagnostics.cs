@@ -8,6 +8,8 @@ internal sealed class HudDiagnostics
     private readonly DiagnosticBuffer<ClockWork> clock = new(8192);
     private readonly DiagnosticBuffer<PaintWork> paint = new(16384);
     private readonly TimingHistogram allPaint = new(), ordinaryPaint = new(), offerPaint = new();
+    private readonly TimingHistogram detailClosedPaint = new(), detailVisiblePaint = new(), detailDraw = new();
+    private readonly TimingHistogram detailClosedPreparation = new(), detailOpenPreparation = new();
     private readonly long origin = Stopwatch.GetTimestamp();
     private readonly DateTimeOffset startUtc = DateTimeOffset.UtcNow;
 
@@ -16,12 +18,21 @@ internal sealed class HudDiagnostics
     public HudDiagnostics(string directory) => this.directory = directory;
 
     public void RecordClock(ClockWork work) => clock.Add(work);
-    public void RecordPaint(PaintWork work, bool offersVisible = false)
+    internal void RecordIntelligencePreparation(long tick, long duration, long bytes, bool active)
+    {
+        TimingHistogram cohort = active ? detailOpenPreparation : detailClosedPreparation;
+        cohort.Record(tick, duration, bytes, cohort.First.HasValue);
+    }
+
+    public void RecordPaint(PaintWork work, bool offersVisible = false, DetailPaint detail = default)
     {
         bool steady = allPaint.First.HasValue;
         allPaint.Record(work.Timestamp, work.Duration, work.Bytes, steady);
         (offersVisible ? offerPaint : ordinaryPaint).Record(work.Timestamp, work.Duration, work.Bytes, steady);
-        paint.Add(work);
+        (detail.Visible ? detailVisiblePaint : detailClosedPaint).Record(work.Timestamp, work.Duration, work.Bytes, steady);
+        if (detail.Visible)
+            detailDraw.Record(work.Timestamp, detail.Duration, detail.Bytes, detailDraw.First.HasValue);
+        paint.Add(work with { Detail = detail });
     }
 
     public void Export(long skipped)
@@ -39,6 +50,19 @@ internal sealed class HudDiagnostics
             }
         }
 
+        if (detailClosedPaint.First.HasValue || detailVisiblePaint.First.HasValue ||
+            detailClosedPreparation.First.HasValue || detailOpenPreparation.First.HasValue)
+        {
+            using StreamWriter extra = Open("paint-detail-full");
+            extra.WriteLine(FormattableString.Invariant($"# ticks_per_second={Stopwatch.Frequency},overflow_bin=1001"));
+            extra.WriteLine("cohort,upper_microseconds,count");
+            detailClosedPaint.Write(extra, "detail_hidden_full_paint");
+            detailVisiblePaint.Write(extra, "detail_visible_full_paint");
+            detailDraw.Write(extra, "isolated_detail_draw");
+            detailClosedPreparation.Write(extra, "detail_hidden_preparation");
+            detailOpenPreparation.Write(extra, "detail_open_preparation");
+        }
+
         if (paint.Count > 0)
         {
             using (StreamWriter summary = Open("paint-full"))
@@ -51,11 +75,11 @@ internal sealed class HudDiagnostics
             }
             using StreamWriter writer = Open("paint");
             writer.WriteLine(FormattableString.Invariant($"# start_utc={startUtc:O},total={paint.Total},overwritten={paint.Overwritten}"));
-            writer.WriteLine("elapsed_ms,render_ms,allocated_bytes");
+            writer.WriteLine("elapsed_ms,render_ms,allocated_bytes,detail_visible,detail_draw_ms,detail_draw_bytes");
             for (int i = 0; i < paint.Count; i++)
             {
                 PaintWork row = paint.GetRetained(i);
-                writer.WriteLine(FormattableString.Invariant($"{Ms(row.Timestamp - origin):F3},{Ms(row.Duration):F6},{row.Bytes}"));
+                writer.WriteLine(FormattableString.Invariant($"{Ms(row.Timestamp - origin):F3},{Ms(row.Duration):F6},{row.Bytes},{row.Detail.Visible},{Ms(row.Detail.Duration):F6},{row.Detail.Bytes}"));
             }
         }
     }
@@ -70,5 +94,6 @@ internal sealed class HudDiagnostics
 
     internal readonly record struct ClockWork(ClockSnapshot Snapshot, long Duration, long Bytes,
         long PresentationDuration, long PresentationBytes, long SectionDuration = 0, long SectionBytes = 0);
-    internal readonly record struct PaintWork(long Timestamp, long Duration, long Bytes);
+    internal readonly record struct PaintWork(long Timestamp, long Duration, long Bytes, DetailPaint Detail = default);
+    internal readonly record struct DetailPaint(bool Visible, long Duration, long Bytes);
 }
