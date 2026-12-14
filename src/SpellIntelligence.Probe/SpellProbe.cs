@@ -101,7 +101,7 @@ internal sealed class SpellProbe
             prepareBlock: upgrades?.State != OfferObservationState.Offers);
         long projected = measure ? Stopwatch.GetTimestamp() : 0;
         long projectedBytes = measure ? GC.GetAllocatedBytesForCurrentThread() : 0;
-        Offers?.UpdateProjection(roster.Snapshot, defense, stored.Status, stored.Type, stored.Rows);
+        Offers?.UpdateProjection(roster.Snapshot, defense, stored.Status, stored.Type, stored.Rows, roster.Rows);
         long projectionEnd = splitOffer ? Stopwatch.GetTimestamp() : 0;
         long projectionEndBytes = splitOffer ? GC.GetAllocatedBytesForCurrentThread() : 0;
         if (armorTransitions is not null && upgrades is not null)

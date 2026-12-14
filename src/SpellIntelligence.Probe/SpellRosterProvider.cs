@@ -36,6 +36,7 @@ internal sealed class SpellRosterProvider
     internal ReadOnlySpan<OwnedSpell> Rows => rows.AsSpan(0, Snapshot.Count);
     internal bool Faulted { get; private set; }
     internal static bool IsKnownType(int type) => (uint)type < labels.Length;
+    internal static int KnownTypeCount => labels.Length;
     internal static string Label(int type) => IsKnownType(type) ? labels[type] : "Unknown";
 
     internal bool Boundary(long now, long run, RunIdentity? sceneRun)

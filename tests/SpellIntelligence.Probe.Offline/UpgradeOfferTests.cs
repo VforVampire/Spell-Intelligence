@@ -39,7 +39,57 @@ internal static class UpgradeOfferTests
         CheckMaximumOfferLayout();
         CheckInfusionConfiguration();
         CheckRawFormatting();
+        CheckCharacterContributions();
         Console.WriteLine("PASS: bounded and expiring upgrade offers, raw stat inputs and conditional infusion identity.");
+    }
+
+    private static void CheckCharacterContributions()
+    {
+        const long now = 120;
+        var hud = new UpgradeOfferPresentation();
+        UpgradeOffer[] cards =
+        [
+            new(UpgradeOfferKind.CharacterStat, -1, 0, 5),
+            new(UpgradeOfferKind.CharacterStat, -1, 2, 9),
+            new(UpgradeOfferKind.CharacterStat, -1, 12, 6),
+            new(UpgradeOfferKind.CharacterStat, -1, 13, 20)
+        ];
+        OwnedSpell[] owned = [new(17, 3, 0), new(9, 2, 0)];
+        var roster = new SpellRosterSnapshot(now, 1, new(2, 3),
+            new(1, 2, 3, 4, 5, 6, 7, 8, 9), 2, 1, SpellReadStatus.Available);
+        StoredSpellStat[] stats =
+        [
+            new(0, StoredStatStatus.Available, 138, 0),
+            new(2, StoredStatStatus.Available, .75f, 0),
+            new(12, StoredStatStatus.Available, 10, 1),
+            new(13, StoredStatStatus.Available, 150, 1)
+        ];
+        hud.Apply(now, cards, owned);
+        hud.UpdateProjection(roster, default, SpellStatBatch.Available, 17, stats, owned);
+        var (text, lines) = hud.Display(now);
+        Check(text.Contains("Talon Slash: nominal +6.9") && text.Contains("nominal +0.0675") &&
+            text.Contains("nominal +6 pp") && text.Contains("nominal +20 pp") &&
+            !text.Contains("Hex Bomb") && lines == text.Split('\n').Length && hud.SpellTargets == 0,
+            $"character preview: {lines} lines, targets {hud.SpellTargets}. {text}");
+        hud.UpdateProjection(roster, default, SpellStatBatch.Available, 9, stats, owned);
+        Check(hud.Display(now).Text.Contains("Hex Bomb") && !hud.Display(now).Text.Contains("Talon Slash"),
+            "equal gains for different spells use distinct cache keys");
+        hud.UpdateProjection(roster, default, SpellStatBatch.Available, 17, stats, owned);
+        Check(ReferenceEquals(text, hud.Display(now).Text) && hud.ProjectionState == OfferProjectionState.CacheHit,
+            "rotated recipient reuses cached presentation");
+        stats[2] = stats[2] with { Mode = 0 };
+        hud.UpdateProjection(roster, default, SpellStatBatch.Available, 17, stats, owned);
+        Check(!hud.Display(now).Text.Contains("nominal +6 pp") && hud.Display(now).Text.Contains("Conditional gain unavailable"),
+            "wrong reducer mode invalidates the relevant row");
+        hud.UpdateProjection(roster, default, SpellStatBatch.Available, 15, stats, owned);
+        Check(!hud.Display(now).Text.Contains("nominal"), "unowned sample never inherits cached gains");
+        hud.UpdateProjection(roster with { Tick = now + 1 }, default, SpellStatBatch.Available, 17, stats, owned);
+        Check(!hud.Display(now + 1).Text.Contains("nominal"), "mismatched snapshot falls back to raw offers");
+        Check(!SpellUpgradeContribution.SupportsCharacter(cards[0] with { Amount = 6 }) &&
+            !SpellUpgradeContribution.SupportsCharacter(cards[0] with { Spell = 17 }) &&
+            !SpellUpgradeContribution.SupportsCharacter(cards[0] with { Identifier = 20 }) &&
+            !SpellUpgradeContribution.SupportsCharacter(cards[0] with { Identifier = 6, Amount = 12 }),
+            "unverified tiers, wrong target class and projectile or logarithmic cards remain raw");
     }
 
     private static void CheckInfusionConfiguration()

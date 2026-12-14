@@ -21,10 +21,20 @@ internal static class SpellUpgradeContribution
         };
     }
 
-    // The admitted reducer identifiers are 0, 1, 2 and 4.
-    internal const int BaseSlots = 5;
+    internal static bool SupportsCharacter(UpgradeOffer offer) =>
+        offer.Kind == UpgradeOfferKind.CharacterStat && offer.Spell == -1 && (offer.Identifier switch
+        {
+            0 => offer.Amount is 5 or 10 or 15 or 20,
+            2 => offer.Amount is 6 or 9 or 12 or 18,
+            12 => offer.Amount is 4 or 6 or 9 or 12,
+            13 => offer.Amount is 10 or 20 or 35 or 50,
+            _ => false
+        });
 
-    internal static void ReadBases(ReadOnlySpan<StoredSpellStat> stats, Span<float> bases)
+    internal const int BaseSlots = 7;
+    internal static int BaseSlot(int id) => id is 12 or 13 ? id - 7 : id;
+
+    internal static void ReadBases(ReadOnlySpan<StoredSpellStat> stats, Span<float> bases, bool includeCritical = false)
     {
         bases.Fill(float.NaN);
         if (stats.Length > SpellStoredStats.Limit)
@@ -39,12 +49,13 @@ internal static class SpellUpgradeContribution
                 bases.Fill(float.NaN);
                 return;
             }
-            if (id is not (0 or 1 or 2 or 4))
+            bool critical = id is 12 or 13;
+            if (id is not (0 or 1 or 2 or 4) && !(includeCritical && critical))
                 continue;
 
             uint bit = 1u << id;
-            bases[id] = (seen & bit) == 0 && !row.DuplicateIdentifier && row.Status == StoredStatStatus.Available &&
-                row.Mode == 0 && row.Base is float number && float.IsFinite(number) && number >= 0 ? number : float.NaN;
+            bases[BaseSlot(id)] = (seen & bit) == 0 && !row.DuplicateIdentifier && row.Status == StoredStatStatus.Available &&
+                row.Mode == (critical ? 1 : 0) && row.Base is float number && float.IsFinite(number) && number >= 0 ? number : float.NaN;
             seen |= bit;
         }
     }
