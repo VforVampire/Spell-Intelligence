@@ -12,7 +12,7 @@ using UnityCore::UnityEngine;
 
 namespace SpellIntelligence;
 
-[BepInPlugin("spellintelligence.clock.probe", "Spell Intelligence", "0.37.0")]
+[BepInPlugin("spellintelligence.clock.probe", "Spell Intelligence", "0.39.2")]
 public sealed class ProbePlugin : BasePlugin
 {
     public override void Load()

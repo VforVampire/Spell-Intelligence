@@ -1,12 +1,49 @@
 # Spell Intelligence
 
-[Project handoff and current baseline](docs/HANDOFF.md)
+Spell Intelligence is a read-only gameplay HUD for The Spell Brigade (Steam) on Windows x64, built on BepInEx IL2CPP. It shows information and does not change gameplay, saves or rewards. Scope is solo play; multiplayer is untested. This is a personal-use project, not a release. No license has been chosen, so do not distribute the package.
+
+## Current state
+
+| | Version | Status |
+| --- | --- | --- |
+| Accepted baseline | 0.33.0.0 (SI-T045) | Scoped runtime acceptance on Steam build 27205166. Last version to pass the performance gates. |
+| Latest candidate | 0.39.2.0 (SI-T054) | In review. Builds and passes the offline tests; not yet run in game. |
+
+The plugin works only on **build 27205166** and turns itself off on any other.
+
+## What it shows
+
+- Elapsed mission time.
+- Maximum HP and base hit of recently seen enemies (Crabling, FleshCrab, Tripod).
+- Player HP, Armor, Dodge and armor-only estimates.
+- Owned spells with stored base stats, infusions and recorded damage share.
+- With `UpgradePreviews`: conditional current and resulting values on upgrade cards.
+- Detail views for enemy, spell and element, plus a combat summary (`DetailControl` or `Hotkeys`).
+
+The HUD uses the game's fonts and frames (`GameStyle`, on by default). Upgrade previews, detail views, hotkeys (F7 view, F8 spell slot, F9 hide) and the observed damage rate are off by default.
+
+Stored and nominal values are not effective combat values. Effective damage and cast rate, XP to next level, next objective and future waves are not available.
+
+**Not yet confirmed:** the 0.39.2 frame and padding, the `Right` layout, scale, offsets, hotkeys, combat view, observed damage rate and hits-to-death. Card values have been seen in game but not compared with its results. Performance has not been evaluated since 0.33.0.0.
 
 ## Install, settings and support
 
-[Release guide](docs/RELEASE_GUIDE.md) (review candidate 0.37.0): installation and rollback, every setting with its default, what is and is not confirmed in game. Offline checks only since 0.33.0. [Latest report](docs/reports/SI-TR-050.md)
+- [Release guide](docs/RELEASE_GUIDE.md): install, update, roll back, uninstall, build a package, every setting with its default, and troubleshooting. Its feature table was written for 0.37.0.
+- [Project handoff](docs/HANDOFF.md): accepted baseline, candidates and open work.
+- [Latest report](docs/reports/SI-TR-054.md)
 
-Spell Intelligence is a read-only gameplay intelligence project for The Spell Brigade on Windows and Steam. The elapsed mission clock HUD has been accepted for the tested solo scope on build 27031902 at 1920×1080.
+## Development
+
+Offline tests need no game files. Run from the repository root:
+
+```powershell
+dotnet run --project tests/SpellIntelligence.Probe.Offline -c Release
+python -m unittest discover -s tests
+```
+
+Set `DOTNET_GENERATE_ASPNET_CERTIFICATE=false` first. Building the plugin also needs the local BepInEx pack and generated interop.
+
+## Project records
 
 - [Canonical project charter](docs/PROJECT_CHARTER.md)
 - [Roadmap](docs/ROADMAP.md) and [decision register](docs/DECISIONS.md)

@@ -10,7 +10,7 @@ internal readonly record struct HudLayout(float X, float Y, float Scale, float M
 {
     internal const float DetailWidth = 320f;
     internal const float DetailBottom = 250f;
-    internal const int IntelligenceTop = 254;
+    internal const int IntelligenceTop = 272; // Clears the two stats-frame edges above it.
     internal const int IntelligenceRowHeight = 47;
     internal const int IntelligenceBottom = IntelligenceTop + 20 + 4 * IntelligenceRowHeight + 48;
     internal const float SpellOffset = 336f;
@@ -43,6 +43,28 @@ internal readonly record struct HudLayout(float X, float Y, float Scale, float M
 
     internal static float TextPanelHeight(int lines) =>
         Math.Min(lines * OfferLineHeight + 10, IntelligenceBottom - DetailPanelTop);
+
+    // Widens a frame sprite's pixelsPerUnit multiplier so its glow is 4 HUD units instead of haloPixels.
+    internal static (float Side, float Multiplier) Frame(float haloPixels, float multiplier, float scale) =>
+        haloPixels > 0 && scale > 0 ? (4 * scale, multiplier * haloPixels / (4 * scale)) : (0, multiplier);
+
+    // The stats frame reaches the screen edge; above and below it grows so its stone clears the text.
+    internal static (float Y, float Width, float Height) Dock(float x, float y, float width, float height, float scale) =>
+        (y - 20 * scale, x + width + 7 * scale, height + 40 * scale);
+
+    // Only a panel at the screen edge: a moved or Right-preset panel would drag the frame across the screen.
+    internal static bool Docks(float x, float scale) => x <= (12 + PanelLeft) * scale + 0.5f;
+
+    // Eight texture pixels per screen pixel at HUD scale 1.
+    internal static float DockMultiplier(float scale) => scale > 0 ? 8 / scale : 8;
+
+    // TextMeshPro line spacing (hundredths of an em) keeping the 16-unit row pitch at the chosen size.
+    internal static float LineSpacing(float pitchAt13, float size) =>
+        pitchAt13 > 0 && size > 0 ? Math.Clamp((OfferLineHeight - pitchAt13 * size / 13) * 100 / size, -50, 50) : -15;
+
+    // Shrink factor that fits a sample line in the narrower text column (the spell column less its padding).
+    internal static float Fit(float preferredWidth) =>
+        preferredWidth > SpellWidth - 8 ? Math.Max(0.7f, (SpellWidth - 8) / preferredWidth) : 1;
 
     internal static bool TryCreate(float safeX, float safeTop, float width, float height, int clockCharacters,
         out HudLayout layout, HudPreset preset = HudPreset.Classic,

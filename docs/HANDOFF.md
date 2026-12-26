@@ -17,6 +17,8 @@ Spell Intelligence is a read-only gameplay HUD and diagnostics project for The S
 | Review candidate | SI-T046 v0.34.0.0, parent SI-T045 | Right-side preset, startup HUD settings, production preview opt-in, external detail control and bounded estimate-text reuse. Built and tested offline. Candidate files are in the local review archive. |
 | Review candidate | SI-T046-R02 v0.34.2.0 | Reimplemented right-side preset, preview and detail settings and view selector on SI-T045, with regenerated interop pins. Offline only. The SI-T046 archive below was not found on the current machine. [Report](reports/SI-TR-046-R02.md) |
 | Review candidate | SI-T047 v0.35.0.0, on SI-T046-R02 | Observed damage rate, F7/F8/F9 keys and HUD scale, each off by default. Offline only. [Report](reports/SI-TR-047.md) |
+| Review candidate | SI-T054 v0.39.2.0 | Game stats frame on the left panels; not yet run. [Report](reports/SI-TR-054.md) |
+| Review candidate | SI-T053 v0.38.0.0 | Readable left panel, on top of the SI-T052 layout fix; not yet run. [Report](reports/SI-TR-053.md) |
 | Review candidate | SI-T050, no plugin change | Release tool, guide and handover-roadmap status. [Report](reports/SI-TR-050.md) |
 | Review candidate | SI-T049 v0.37.0.0, on SI-T048 | Values on upgrade cards and game-styled HUD. Offline tested; installed 2026-12-26, runtime unconfirmed. [Report](reports/SI-TR-049.md) |
 | Review candidate | SI-T048 v0.36.0.0, on SI-T047 | Hits-to-death, combat view, HUD offsets and section toggles. Offline tested; installed 2026-12-26, runtime unconfirmed. [Report](reports/SI-TR-048.md) |
@@ -93,7 +95,7 @@ Keep game assets, loader binaries and generated interop, local logs and screensh
 
 ## First action for the incoming maintainer
 
-1. **Review SI-T049 and SI-T050 before further development.** Confirm the build hashes in [the latest reports](reports/SI-TR-050.md) and get approval for installation, rollback, settings, telemetry files and the separate launch. The SI-T046 archive steps apply only if that archive is recovered.
+1. **Review SI-T052 first.** The open items are in [SI-TR-052](reports/SI-TR-052.md); in 0.37.1 the game style loaded with wrong padding and text sizes. **Also review SI-T049 and SI-T050.** Confirm the build hashes in [the latest reports](reports/SI-TR-050.md) and get approval for installation, rollback, settings, telemetry files and the separate launch. The SI-T046 archive steps apply only if that archive is recovered.
 2. **Run the [SI-TR-050 checklist](reports/SI-TR-050.md) once authorized,** with all four detail views. Keep naturally absent cases unverified. Preserve failures and avoid repeating a session merely to obtain a passing percentile.
 3. **Close installation and removal gates before personal-use release.** [The release tool](RELEASE_GUIDE.md) is tested on a fake folder only. Use closed-process validation, pinned loader and interop, typed config ownership, exact inventory and verified cleanup. Preserve existing user files. Review the mandatory p95 gates and readability in scope. Handle startup, refresh and expanded-panel costs only with bounded, attributable changes.
 4. **Record the release decision and separate deferred research.** Keep effective Damage/Cast Rate, broad forecasting, XP, future objectives and Snipjaw evidence on their own tracks. SI-T044 should be reopened only with materially new receiver/lifecycle evidence.

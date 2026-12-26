@@ -30,14 +30,17 @@ internal sealed class CombinedHudPresentation
                 return (first, row.TextAt(now));
             first = row.TextAt(now);
         }
-        return (first ?? "No recent observation", string.Empty);
+        return (first ?? NoEnemy, string.Empty);
     }
 
-    internal string DefenseText { get; private set; } = "Player HP: --\nArmor: -- | Dodge: --\nArmor-only reduction: --\nArmor-only current EHP: --";
-    internal string PlayerHealth { get; private set; } = "Player HP: --";
-    internal string PlayerStats { get; private set; } = "Armor: -- | Dodge: --";
-    internal string ArmorReduction { get; private set; } = "Armor-only reduction: --";
-    internal string CurrentEhp { get; private set; } = "Armor-only current EHP: --";
+    internal const string NoEnemy = "No enemies seen recently", NoDefense = "No data yet";
+
+    // A line without a reading is empty and left out, so the panel never shows placeholders.
+    internal string DefenseText { get; private set; } = NoDefense;
+    internal string PlayerHealth { get; private set; } = "";
+    internal string PlayerStats { get; private set; } = "";
+    internal string ArmorReduction { get; private set; } = "";
+    internal string CurrentEhp { get; private set; } = "";
 
     internal void Apply(ClockSnapshot clock, RunIdentity? run, EnemyCatalogSnapshot? enemy, DefenseSnapshot defense)
     {
@@ -104,15 +107,16 @@ internal sealed class CombinedHudPresentation
             {
                 hp = nextHp;
                 freshness = status;
-                healthText = $"{label} | Max HP {Range(nextHp.Value)} [{status}]";
+                string older = status == "recent" ? "  <color=#9AA4B2>(older)</color>" : "";
+                healthText = $"<color=#FFD27A>{label}</color>{older}\n  HP {Range(nextHp.Value)}";
             }
             if (contactText is null || contact != nextContact)
             {
                 contact = nextContact;
-                contactText = "Source contact: " + (contact is { } value ? Range(value) : "--");
+                contactText = contact is { } value ? "   Base hit " + Range(value) : "";
             }
             if (changed)
-                combined = healthText + "\n" + contactText;
+                combined = healthText + contactText;
         }
 
         // The paint path only reads cached text. At a deadline it hides the entire affected row
@@ -137,9 +141,7 @@ internal sealed class CombinedHudPresentation
         if (playerHp != health)
         {
             playerHp = health;
-            PlayerHealth = health is { } value
-                ? string.Create(CultureInfo.InvariantCulture, $"Player HP: {value.Current:G5} / {value.Maximum:G5}")
-                : "Player HP: --";
+            PlayerHealth = health is { } value ? Health(value.Current, value.Maximum) : "";
         }
 
         bool complete = hasDefense && defense.StatGate == DefenseStatGate.Complete;
@@ -151,7 +153,9 @@ internal sealed class CombinedHudPresentation
         {
             armor = nextArmor;
             dodge = nextDodge;
-            PlayerStats = $"Armor: {Number(armor)} | Dodge: {WithUnit(dodge, "%")}";
+            string armorText = armor.HasValue ? "Armor " + Number(armor) : "";
+            string dodgeText = dodge.HasValue ? "Dodge " + Number(dodge) + "%" : "";
+            PlayerStats = armorText.Length != 0 && dodgeText.Length != 0 ? armorText + "   " + dodgeText : armorText + dodgeText;
         }
 
         ArmorOnly? isolated = nextArmor.HasValue ? defense.Derived : null;
@@ -162,22 +166,35 @@ internal sealed class CombinedHudPresentation
         if (reduction != nextReduction)
         {
             reduction = nextReduction;
-            ArmorReduction = "Armor-only reduction: " + WithUnit(reduction, "%");
+            ArmorReduction = reduction.HasValue ? "Armor blocks " + Number(reduction) + "% of damage" : "";
         }
         if (currentEhp != nextEhp)
         {
             currentEhp = nextEhp;
-            CurrentEhp = "Armor-only current EHP: " + WithUnit(currentEhp, " HP");
+            CurrentEhp = currentEhp.HasValue ? "Effective HP " + Number(currentEhp) + " (armor only)" : "";
         }
         if (!ReferenceEquals(oldHealth, PlayerHealth) || !ReferenceEquals(oldStats, PlayerStats) ||
             !ReferenceEquals(oldReduction, ArmorReduction) || !ReferenceEquals(oldEhp, CurrentEhp))
-            DefenseText = $"{PlayerHealth}\n{PlayerStats}\n{ArmorReduction}\n{CurrentEhp}";
+        {
+            string text = "";
+            foreach (string line in new[] { PlayerHealth, PlayerStats, ArmorReduction, CurrentEhp })
+                if (line.Length != 0)
+                    text = text.Length == 0 ? line : text + "\n" + line;
+            DefenseText = text.Length != 0 ? text : NoDefense;
+        }
+    }
+
+    private static string Health(float current, float maximum)
+    {
+        float share = current / maximum;
+        string color = share > 0.6f ? "8CF06E" : share > 0.3f ? "FFD24A" : "FF6B5E";
+        return string.Create(CultureInfo.InvariantCulture,
+            $"HP <color=#{color}>{current:#,0.#} / {maximum:#,0.#}</color>  ({share * 100:0}%)");
     }
 
     private static float? Stat(DefenseValue value) => value.Status == DefenseStatStatus.Valid ? Nonnegative(value.Value) : null;
     private static bool ValidHp(float current, float maximum)
         => float.IsFinite(current) && float.IsFinite(maximum) && current >= 0 && maximum > 0 && current <= maximum;
     private static float? Nonnegative(float? value) => value is float n && float.IsFinite(n) && n >= 0 ? n : null;
-    private static string Number(float? value) => value?.ToString("G5", CultureInfo.InvariantCulture) ?? "--";
-    private static string WithUnit(float? value, string unit) => value.HasValue ? Number(value) + unit : "--";
+    private static string Number(float? value) => value?.ToString("#,0.#", CultureInfo.InvariantCulture) ?? "--";
 }

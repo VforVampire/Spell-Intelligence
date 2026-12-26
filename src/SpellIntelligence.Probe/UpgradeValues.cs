@@ -43,9 +43,20 @@ internal static class UpgradeValues
         if (!double.IsFinite(current))
             return null;
         return after is double next
-            ? string.Create(CultureInfo.InvariantCulture, $"Now {current:0.###} -> <color=#8CF06E>{next:0.###}</color>")
+            ? string.Create(CultureInfo.InvariantCulture,
+                $"Now {current:0.###} -> <color=#8CF06E>{next:0.###}</color>\nChange {next - current:+0.###;-0.###}") +
+              (current != 0
+                  ? string.Create(CultureInfo.InvariantCulture, $" ({(next - current) / Math.Abs(current) * 100:+0.#;-0.#}%)")
+                  : "")
             : string.Create(CultureInfo.InvariantCulture, $"Now {current:0.###}");
     }
+
+    // A percent stat with a zero base has no value of its own; only its modifier total means anything.
+    internal static string? Bonus(double current, double basis, double sum, int mode, double amount) =>
+        mode == PercentAdd && current == 0 && basis == 0 && double.IsFinite(sum) && double.IsFinite(amount) && amount != 0
+            ? string.Create(CultureInfo.InvariantCulture,
+                $"Bonus now {sum:0.###}% -> <color=#8CF06E>{sum + amount:0.###}%</color>")
+            : null;
 
     internal static string ArmorLine(float before, float after) => string.Create(CultureInfo.InvariantCulture,
         $"Damage reduced {1 - DefenseSnapshotProvider.ArmorMultiplier(before):P1} -> {1 - DefenseSnapshotProvider.ArmorMultiplier(after):P1}");

@@ -232,7 +232,11 @@ internal sealed class MissionClockHud
         float x = layout.X + left * scale, y = layout.Y + top * scale;
         if (Skin is { Ready: true })
         {
-            Skin.Panel(new Rect(x, y, width * scale, (bottom - top) * scale), PanelOpacity);
+            var bounds = new Rect(x, y, width * scale, (bottom - top) * scale);
+            if (HudLayout.Docks(x, scale))
+                Skin.Dock(bounds, PanelOpacity, scale);
+            else
+                Skin.Panel(bounds, PanelOpacity, scale);
             return;
         }
         GUI.color = new Color(Backdrop.r, Backdrop.g, Backdrop.b, PanelOpacity);
@@ -242,14 +246,16 @@ internal sealed class MissionClockHud
         GUI.color = Color.white;
     }
 
-    private void Label(Rect bounds, GUIContent content, string? value, GUIStyle style, float scale)
+    private void Label(Rect bounds, GUIContent content, string? value, GUIStyle style, float scale, float pad = 24)
     {
         if (Skin is { Ready: true })
         {
             TextRole role = ReferenceEquals(style, captionStyle) ? TextRole.Body
                 : ReferenceEquals(style, clockStyle) ? TextRole.Clock : TextRole.Heading;
             float size = role == TextRole.Body ? 13 : role == TextRole.Clock ? 24 : 14;
-            Skin.Text(bounds, value ?? string.Empty, role, size * scale);
+            // Text columns reach the panel's right edge; keep the same padding as on the left.
+            var inner = new Rect(bounds.x, bounds.y, bounds.width - pad * scale, bounds.height);
+            Skin.Text(inner, value ?? string.Empty, role, size * scale);
             return;
         }
         GUI.Label(bounds, content, style);
@@ -328,9 +334,9 @@ internal sealed class MissionClockHud
     {
         detailLabels ??= new GUIContent[]
         {
-            new("Enemy types (observed)"), new(), new(), new("Defense"), new()
+            new("Enemies seen"), new(), new(), new("Defense"), new()
         };
-        lastDetails[0] ??= "Enemy types (observed)";
+        lastDetails[0] ??= "Enemies seen";
         lastDetails[3] ??= "Defense";
         long now = Stopwatch.GetTimestamp();
         var (firstEnemy, secondEnemy) = sections.EnemyText(now);
@@ -417,7 +423,7 @@ internal sealed class MissionClockHud
         float scale = layout.Scale;
         var bounds = new Rect(layout.X + column * scale, layout.Y + offset * scale,
             HudLayout.SpellWidth * scale, height * scale);
-        Label(bounds, spellLabels![index], value, style, scale);
+        Label(bounds, spellLabels![index], value, style, scale, 8);
     }
 
     private void SetLabel(int index, string text)

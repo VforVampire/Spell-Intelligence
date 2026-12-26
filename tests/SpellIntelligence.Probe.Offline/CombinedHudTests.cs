@@ -27,16 +27,16 @@ internal static class CombinedHudTests
         {
             CultureInfo.CurrentCulture = originalCulture;
         }
-        Check(display.EnemyTypeDetails(0, 1) == ("Crabling | Max HP 462 [fresh]", "Source contact: 405") &&
-            display.EnemyTypeDetails(1, 1) == ("FleshCrab | Max HP 825-900 [recent]", "Source contact: --"),
+        Check(display.EnemyTypeDetails(0, 1) == ("<color=#FFD27A>Crabling</color>\n  HP 462", "   Base hit 405") &&
+            display.EnemyTypeDetails(1, 1) == ("<color=#FFD27A>FleshCrab</color>  <color=#9AA4B2>(older)</color>\n  HP 825-900", ""),
             "stable two-type order, range formatting and optional source contact");
-        Check(display.PlayerHealth == "Player HP: 877 / 1350" && display.PlayerStats == "Armor: 112 | Dodge: 20%" &&
-            display.ArmorReduction == "Armor-only reduction: 36%" &&
-            display.CurrentEhp == "Armor-only current EHP: 1370.3 HP", "independent health and labeled armor-only values");
+        Check(display.PlayerHealth == "HP <color=#8CF06E>877 / 1,350</color>  (65%)" && display.PlayerStats == "Armor 112   Dodge 20%" &&
+            display.ArmorReduction == "Armor blocks 36% of damage" &&
+            display.CurrentEhp == "Effective HP 1,370.3 (armor only)", "independent health and labeled armor-only values");
         string enemyText = display.EnemyTypeDetails(0, 1).Health, statText = display.PlayerStats, reductionText = display.ArmorReduction;
         display.Apply(clock with { Timestamp = 2 }, run, enemy with { Tick = 2 }, defense with { Tick = 2, Current = 900 });
         Check(ReferenceEquals(enemyText, display.EnemyTypeDetails(0, 1).Health) && ReferenceEquals(statText, display.PlayerStats) &&
-            ReferenceEquals(reductionText, display.ArmorReduction) && display.PlayerHealth == "Player HP: 900 / 1350",
+            ReferenceEquals(reductionText, display.ArmorReduction) && display.PlayerHealth == "HP <color=#8CF06E>900 / 1,350</color>  (67%)",
             "timestamps and unrelated fields do not reformat cached text");
 
         display.Apply(clock, run, enemy, defense);
@@ -50,52 +50,52 @@ internal static class CombinedHudTests
             Crabling = enemy.Crabling with { SourceContact = null, ContactCount = 0, FreshContactCount = 0 },
             FleshCrab = enemy.FleshCrab with { FreshHpCount = 1, SourceContact = new(1.5f, 3.75f), ContactCount = 2 }
         };
-        Check(display.EnemyTypeText(0, 9) == "Crabling | Max HP 462 [fresh]\nSource contact: 405" &&
+        Check(display.EnemyTypeText(0, 9) == "<color=#FFD27A>Crabling</color>\n  HP 462   Base hit 405" &&
             display.EnemyTypeText(1, 9) == "FleshCrab | no recent observation" &&
-            display.DefenseText.Contains("Player HP: 877 / 1350"),
+            display.DefenseText.Contains("877 / 1,350"),
             "grouped text preserves separate enemy deadlines");
         display.Apply(clock, run, replacement, defense with { Dodge = new(DefenseStatStatus.Invalid, 200) });
-        Check(display.EnemyTypeDetails(0, 1) == ("Crabling | Max HP 462 [fresh]", "Source contact: --") &&
-            display.EnemyTypeDetails(1, 1) == ("FleshCrab | Max HP 825-900 [fresh + recent]", "Source contact: 1.5-3.75"),
+        Check(display.EnemyTypeDetails(0, 1) == ("<color=#FFD27A>Crabling</color>\n  HP 462", "") &&
+            display.EnemyTypeDetails(1, 1) == ("<color=#FFD27A>FleshCrab</color>\n  HP 825-900", "   Base hit 1.5-3.8"),
             "optional contact and mixed freshness remain independent");
-        Check(display.PlayerStats == "Armor: 112 | Dodge: --" && display.ArmorReduction == "Armor-only reduction: 36%",
+        Check(display.PlayerStats == "Armor 112" && display.ArmorReduction == "Armor blocks 36% of damage",
             "invalid Dodge does not hide valid Armor");
         display.Apply(clock, run, enemy, defense with { Armor = new(DefenseStatStatus.Missing) });
-        Check(display.PlayerStats == "Armor: -- | Dodge: 20%" && display.ArmorReduction == "Armor-only reduction: --"
-            && display.CurrentEhp == "Armor-only current EHP: --", "missing Armor suppresses its derived values");
+        Check(display.PlayerStats == "Dodge 20%" && display.ArmorReduction == ""
+            && display.CurrentEhp == "", "missing Armor suppresses its derived values");
         display.Apply(clock, run, enemy, defense with { Depletion = DefenseDepletion.Pending });
-        Check(display.ArmorReduction == "Armor-only reduction: 36%" && display.CurrentEhp == "Armor-only current EHP: --",
+        Check(display.ArmorReduction == "Armor blocks 36% of damage" && display.CurrentEhp == "",
             "depletion suppresses current EHP independently");
 
         foreach (float invalid in new[] { 0f, -1f, float.NaN, float.PositiveInfinity, 463f })
         {
             display.Apply(clock, run, enemy with { Crabling = enemy.Crabling with { EffectiveMaxHp = new(invalid, 462) } }, defense);
             Check(display.EnemyTypeDetails(0, 1) == ("Crabling | no recent observation", "") &&
-                display.PlayerHealth == "Player HP: 877 / 1350", "invalid range isolates the affected type");
+                display.PlayerHealth.Contains("877 / 1,350"), "invalid range isolates the affected type");
         }
         display.Apply(clock, run, enemy, defense);
         Check(display.EnemyTypeDetails(1, 9) == ("FleshCrab | no recent observation", "") &&
-            display.EnemyTypeDetails(0, 9).Contact == "Source contact: 405" && display.EnemyTypeDetails(0, 10).Contact.Length == 0,
+            display.EnemyTypeDetails(0, 9).Contact == "   Base hit 405" && display.EnemyTypeDetails(0, 10).Contact.Length == 0,
             "paint expiry guard masks the affected cached row even between updates");
         display.Apply(clock, run, enemy with { Coverage = EnemyDiscoveryCoverage.ReadFailed }, defense);
         Check(display.EnemyTypeDetails(0, 1).Health == "Crabling | no recent observation" &&
-            display.PlayerStats == "Armor: 112 | Dodge: 20%", "catalog fault leaves defense available");
+            display.PlayerStats == "Armor 112   Dodge 20%", "catalog fault leaves defense available");
         display.Apply(clock, run, enemy with { Scene = 6 }, defense);
         Check(display.EnemyTypeDetails(0, 1).Health == "Crabling | no recent observation", "same-run scene mismatch clears the catalog");
         display.Apply(clock, run, enemy, defense with { StatGate = DefenseStatGate.Faulted });
-        Check(display.EnemyTypeDetails(0, 1).Health == "Crabling | Max HP 462 [fresh]" && display.PlayerHealth == "Player HP: 877 / 1350" &&
-            display.PlayerStats == "Armor: -- | Dodge: --" && display.CurrentEhp == "Armor-only current EHP: --",
+        Check(display.EnemyTypeDetails(0, 1).Health == "<color=#FFD27A>Crabling</color>\n  HP 462" && display.PlayerHealth.Contains("877 / 1,350") &&
+            display.PlayerStats == "" && display.CurrentEhp == "",
             "optional stat fault keeps the current direct health reading");
         display.Apply(clock, run, enemy, defense with { Reason = DefenseReason.ReadFailed });
-        Check(display.EnemyTypeDetails(0, 1).Health == "Crabling | Max HP 462 [fresh]" && display.PlayerHealth == "Player HP: --",
+        Check(display.EnemyTypeDetails(0, 1).Health == "<color=#FFD27A>Crabling</color>\n  HP 462" && display.PlayerHealth == "",
             "defense fault leaves enemy available");
         display.Apply(clock with { Lifecycle = 8 }, new RunIdentity(3, 4), enemy, defense);
-        Check(display.EnemyTypeDetails(0, 1).Health == "Crabling | no recent observation" && display.PlayerHealth == "Player HP: --",
+        Check(display.EnemyTypeDetails(0, 1).Health == "Crabling | no recent observation" && display.PlayerHealth == "",
             "scene lifecycle does not combine previous snapshots");
         display.Apply(clock, run, enemy, defense);
         display.Apply(clock with { Status = ClockStatus.Unavailable }, null, enemy, defense);
-        Check(display.EnemyTypeDetails(0, 1).Health == "Crabling | no recent observation" && display.PlayerHealth == "Player HP: --" &&
-            display.PlayerStats == "Armor: -- | Dodge: --", "run exit clears previously visible rows");
+        Check(display.EnemyTypeDetails(0, 1).Health == "Crabling | no recent observation" && display.PlayerHealth == "" &&
+            display.PlayerStats == "" && display.DefenseText == CombinedHudPresentation.NoDefense, "run exit clears previously visible rows");
 
         ExpandedEnemyDisplay(display, clock, run, enemy, defense);
 
@@ -134,6 +134,9 @@ internal static class CombinedHudTests
         Check(HudLayout.TryCreate(0, 0, 230, 140, 5, out var compact) && !compact.ShowDetails,
             "limited safe area preserves the mission clock");
         Check(!HudLayout.TryCreate(0, 0, 140, 90, 5, out _), "very small safe area suppresses drawing");
+        Check(HudLayout.Dock(8, 4, 640, 164, 2) == (-36f, 662f, 244f) && HudLayout.DockMultiplier(2) == 4,
+            "docked frame reaches the screen edge");
+        Check(HudLayout.Docks(32, 2) && !HudLayout.Docks(1300, 1), "only a panel at the left edge docks");
         Console.WriteLine("PASS: combined HUD field validity, lifecycle, caching, export markers and safe-area layout.");
     }
 
@@ -147,12 +150,12 @@ internal static class CombinedHudTests
         };
         display.Apply(clock, run, enemy, defense);
         var (first, second) = display.EnemyText(2);
-        Check(first == "Snipjaw | Max HP 2100 [fresh]\nSource contact: --" &&
-            second == "Tripod | Max HP 1200-1500 [fresh + recent]\nSource contact: 240-405",
+        Check(first == "<color=#FFD27A>Snipjaw</color>\n  HP 2,100" &&
+            second == "<color=#FFD27A>Tripod</color>\n  HP 1,200-1,500   Base hit 240-405",
             "the two latest types fit the existing rows and ties favor higher archetype IDs");
         Check(display.EnemyText(5) == (first, display.EnemyTypeText(0, 5)) &&
             display.EnemyText(7) == (display.EnemyTypeText(0, 7), display.EnemyTypeText(1, 7)) &&
-            display.EnemyText(10) == ("No recent observation", string.Empty),
+            display.EnemyText(10) == (CombinedHudPresentation.NoEnemy, string.Empty),
             "expired rows are replaced by still-current types without rebuilding strings");
         display.Apply(clock, run, enemy, defense);
         long before = GC.GetAllocatedBytesForCurrentThread();
@@ -164,7 +167,7 @@ internal static class CombinedHudTests
         }
         Check(GC.GetAllocatedBytesForCurrentThread() == before, "four-type cached update and paint lookup are allocation-free");
         display.Apply(clock, run, enemy with { Coverage = EnemyDiscoveryCoverage.RegistryChanged }, defense);
-        Check(display.EnemyText(2) == ("No recent observation", string.Empty), "unstable registry cannot show a cached row");
+        Check(display.EnemyText(2) == (CombinedHudPresentation.NoEnemy, string.Empty), "unstable registry cannot show a cached row");
     }
 
     private static void Check(bool ok, string name)

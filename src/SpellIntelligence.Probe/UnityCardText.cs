@@ -176,7 +176,7 @@ internal sealed class UnityCardText
             log($"Spell Intelligence card value {key} unconfirmed: {detail}.");
     }
 
-    private static TMP_Text? Description(StoreCard card)
+    internal static TMP_Text? Description(StoreCard card)
     {
         var localized = card.TryCast<CharacterImprovementCard>()?.localizedDescription
             ?? card.TryCast<SpellImprovementCard>()?.localizedDescription
@@ -191,7 +191,9 @@ internal sealed class UnityCardText
             foreach (OwnedSpell spell in owned)
                 if (spell.Type == offer.Spell && spell.Element is int element &&
                     UpgradeOfferPresentation.ConditionalInfusion(element, offer.Identifier) is int next)
-                    return $"Result: <color=#8CF06E>{ElementIntelligence.Name(next)}</color>";
+                    return $"Result: <color=#8CF06E>{ElementIntelligence.Name(next)}</color>" +
+                        (ElementIntelligence.OfferConfiguration(next) is string effect
+                            ? "\n" + effect.Replace("\u2192", "->") : "");
             return null;
         }
         if (stats is null || !float.IsFinite(offer.Amount))
@@ -222,6 +224,9 @@ internal sealed class UnityCardText
             if (stat is null || stat.StatType != type)
                 continue;
             float current = stats.GetCharacterValue(type);
+            if (UpgradeValues.Bonus(current, stat.BaseValue, stat.GetSumOfModifiers(),
+                (int)stat.StatCalculationType, offer.Amount) is string bonus)
+                return bonus;
             double? after = UpgradeValues.CharacterAfter(current, stat.BaseValue, stat.GetSumOfModifiers(),
                 (int)stat.StatCalculationType, offer.Amount);
             if (after is null)

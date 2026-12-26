@@ -103,3 +103,11 @@ Status by charter item on 2026-12-26. SI-T026 to SI-T045 are recorded in [the ha
 SI-T049 (REVIEW, offline) moves the upgrade preview onto the cards and restyles the HUD. See [SI-TR-049](reports/SI-TR-049.md).
 
 SI-T050 (REVIEW, offline) adds the [release tool and guide](RELEASE_GUIDE.md) and maps the owner's handover roadmap item by item. See [SI-TR-050](reports/SI-TR-050.md).
+
+SI-T051 (REVIEW, offline): 0.37.1.0 fixes the game style not loading in the 0.37.0 session and the zero-base card value. [Report](reports/SI-TR-051.md).
+
+SI-T052 (REVIEW, offline): 0.37.3.0 fixes panel padding and text sizes seen in the 0.37.1 session and adds card detail. [Report](reports/SI-TR-052.md).
+
+SI-T053 (REVIEW, offline): 0.38.0.0 rewrites the left panel text for readability. [Report](reports/SI-TR-053.md).
+
+SI-T054 (REVIEW, offline): 0.39.2.0 puts the game's stats frame on the left panels. [Report](reports/SI-TR-054.md).
