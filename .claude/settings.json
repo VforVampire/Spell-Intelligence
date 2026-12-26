@@ -1,0 +1,27 @@
+{
+  "extraKnownMarketplaces": {
+    "dotnet-agent-skills": {
+      "source": {
+        "source": "github",
+        "repo": "dotnet/skills"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "dotnet-diag@dotnet-agent-skills": true
+  },
+  "env": {
+    "DOTNET_GENERATE_ASPNET_CERTIFICATE": "false",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "permissions": {
+    "deny": [
+      "Bash(*TheSpellBrigade.exe*)",
+      "Bash(*steam://*)",
+      "Bash(*-applaunch*)",
+      "PowerShell(*TheSpellBrigade.exe*)",
+      "PowerShell(*steam://*)",
+      "PowerShell(*-applaunch*)"
+    ]
+  }
+}

@@ -3,12 +3,13 @@ using System.Text;
 
 namespace SpellIntelligence;
 
-internal enum IntelligenceView { Closed, Enemy, Spell, Element }
+internal enum IntelligenceView { Closed, Enemy, Spell, Element, Combat }
 
 internal readonly record struct IntelligenceSelection(IntelligenceView View, int Slot = 0)
 {
     private static readonly byte[] spellPrefix = Encoding.ASCII.GetBytes("spell ");
     private static readonly byte[] elementPrefix = Encoding.ASCII.GetBytes("element ");
+    private static readonly byte[] combatWord = Encoding.ASCII.GetBytes("combat");
 
     // An empty open marker retains the original enemy view. A slot is one-based in the file.
     internal static IntelligenceSelection Parse(ReadOnlySpan<byte> content)
@@ -19,6 +20,8 @@ internal readonly record struct IntelligenceSelection(IntelligenceView View, int
             content = content[..^1];
         if (!content.IsEmpty && content[^1] == '\r')
             content = content[..^1];
+        if (System.MemoryExtensions.SequenceEqual<byte>(content, combatWord))
+            return new(IntelligenceView.Combat);
         if (content.IsEmpty || content[^1] is < (byte)'1' or > (byte)'8')
             return default;
         int slot = content[^1] - (byte)'1';
@@ -26,9 +29,17 @@ internal readonly record struct IntelligenceSelection(IntelligenceView View, int
             return new(IntelligenceView.Spell, slot);
         return System.MemoryExtensions.SequenceEqual<byte>(content[..^1], elementPrefix) ? new(IntelligenceView.Element, slot) : default;
     }
+
+    internal IntelligenceSelection Next(HudKey key, int spells) => key switch
+    {
+        HudKey.View => this with { View = (IntelligenceView)(((int)View + 1) % 5) },
+        HudKey.Slot when View is IntelligenceView.Spell or IntelligenceView.Element =>
+            this with { Slot = (Slot + 1) % Math.Max(spells, 1) },
+        _ => this
+    };
 }
 
-// An explicitly armed external file is the only panel input.
+// Panel selection: an explicitly armed external file, overridden by an optional key choice until the file changes.
 internal sealed class IntelligenceDetailSwitch
 {
     internal const string ArmMarker = "si-t043-intelligence-detail-control";
@@ -37,6 +48,7 @@ internal sealed class IntelligenceDetailSwitch
     private readonly string path;
     private readonly Func<string, IntelligenceSelection> read;
     private long? last;
+    private IntelligenceSelection lastRead;
     internal IntelligenceSelection Selection { get; private set; }
     internal bool Open => Selection.View != IntelligenceView.Closed;
 
@@ -50,8 +62,13 @@ internal sealed class IntelligenceDetailSwitch
         if (!Due(now))
             return;
         last = now;
-        Selection = read(path);
+        // Only a changed file replaces the selection, so a key choice survives the next read.
+        IntelligenceSelection found = read(path);
+        if (found != lastRead)
+            Selection = lastRead = found;
     }
+
+    internal void Set(IntelligenceSelection selection) => Selection = selection;
 
     internal static IntelligenceSelection Read(string path)
     {
@@ -87,7 +104,7 @@ internal sealed class IntelligenceDetailPresentation
     internal const string Heading = "Enemy intelligence | Recent observations";
     internal const string Empty = "No current observations of supported types.";
     internal const string Pending = "Enemy catalog unavailable.";
-    internal const string Footer = "Contact estimate assumes ordinary contact.\nExcludes Dodge, projectiles, special attacks\nand other mitigation. Actual HP loss can differ.";
+    internal const string Footer = "Estimate and hits assume ordinary contact,\nno Dodge, shield or healing. Excludes shots,\nspecials, other mitigation. Actual loss differs.";
     internal const string NoEstimate = "Armor-only estimate: unavailable";
     private readonly Row[] rows = new Row[EnemyTypeCatalog.TypeCount];
     private long contextUntil;
@@ -122,6 +139,7 @@ internal sealed class IntelligenceDetailPresentation
 
         // Require both independently guarded local-player snapshots to agree on the full owner tuple.
         float? armor = CompatibleArmor(now, clock.Lifecycle, active, defense, roster, maxOwnerAge);
+        float current = armor.HasValue && defense.Invulnerable != true ? defense.Current!.Value : 0;
         armorUntil = armor.HasValue ? Math.Min(defense.Tick, roster.Tick) + maxOwnerAge : 0;
         for (int i = 0; i < rows.Length; i++)
         {
@@ -146,8 +164,11 @@ internal sealed class IntelligenceDetailPresentation
                 row.WithoutEstimate = row.Observed + "\n" + NoEstimate;
                 row.WithEstimate = null;
             }
-            if (estimate is { } scaled && (row.WithEstimate is null || row.Estimate != estimate))
-                row.WithEstimate = row.Observed + "\nArmor-only estimate: " + Format(scaled);
+            int hits = estimate is { } worst ? Hits(current, worst.Maximum) : 0;
+            if (estimate is { } scaled && (row.WithEstimate is null || row.Estimate != estimate || row.Hits != hits))
+                row.WithEstimate = row.Observed + "\nArmor-only estimate: " + Format(scaled) +
+                    (hits == 0 ? "" : hits > 999 ? " | >999 hits" : hits == 1 ? " | 1 hit" : $" | {hits} hits");
+            row.Hits = hits;
             row.Estimate = estimate;
         }
     }
@@ -216,6 +237,15 @@ internal sealed class IntelligenceDetailPresentation
         return multiplier > 0 && ValidRange(result) ? result : null;
     }
 
+    // Contacts at the highest estimate that would use up current HP; 0 when unknown.
+    internal static int Hits(float current, float damage)
+    {
+        if (!float.IsFinite(current) || current <= 0 || !float.IsFinite(damage) || damage <= 0)
+            return 0;
+        // The tolerance keeps float rounding from adding a hit to an exact multiple.
+        return (int)Math.Min(1000, Math.Max(1, Math.Ceiling((double)current / damage - 1e-4)));
+    }
+
     private static bool ValidRange(EnemyObservedRange? range) => range is { } value &&
         float.IsFinite(value.Minimum) && float.IsFinite(value.Maximum) && value.Minimum >= 0 &&
         value.Maximum >= value.Minimum;
@@ -230,5 +260,6 @@ internal sealed class IntelligenceDetailPresentation
         internal EnemyObservedRange? Contact, Estimate;
         internal string? Observed, WithoutEstimate, WithEstimate;
         internal long ValidBefore;
+        internal int Hits;
     }
 }

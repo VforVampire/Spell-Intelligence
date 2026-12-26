@@ -8,6 +8,8 @@
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/SpellIntelligence.Probe/ObservedDamageRate.cs" Link="ObservedDamageRate.cs" />
+    <Compile Include="../../src/SpellIntelligence.Probe/HudHotkeys.cs" Link="HudHotkeys.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/MissionClockProvider.cs" Link="MissionClockProvider.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/MissionClockPresentation.cs" Link="MissionClockPresentation.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/CombinedHudPresentation.cs" Link="CombinedHudPresentation.cs" />
@@ -35,10 +37,12 @@
     <Compile Include="../../src/SpellIntelligence.Probe/PrimitiveSpellCalculation.cs" Link="PrimitiveSpellCalculation.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/SpellHudPresentation.cs" Link="SpellHudPresentation.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/UpgradeOfferPresentation.cs" Link="UpgradeOfferPresentation.cs" />
+    <Compile Include="../../src/SpellIntelligence.Probe/UpgradeValues.cs" Link="UpgradeValues.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/ArmorTransitionObservation.cs" Link="ArmorTransitionObservation.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/ArmorProjection.cs" Link="ArmorProjection.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/SpellUpgradeContribution.cs" Link="SpellUpgradeContribution.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/MaxHealthProjection.cs" Link="MaxHealthProjection.cs" />
     <Compile Include="../../src/SpellIntelligence.Probe/ElementIntelligence.cs" Link="ElementIntelligence.cs" />
+    <Compile Include="../../src/SpellIntelligence.Probe/CombatSummary.cs" Link="CombatSummary.cs" />
   </ItemGroup>
 </Project>

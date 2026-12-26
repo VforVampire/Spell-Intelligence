@@ -69,3 +69,37 @@ SI-AR-008 accepted [offline enemy discovery](reports/SI-TR-008.md) at 97/100. It
 [SI-T020](reports/SI-TR-020.md) was accepted at 97/100 for offline discovery. The build-matched spell dossier separates equipped ownership, active instances, dynamic stat calculations and cast payloads. [SI-AR-021](reports/SI-TR-021.md#si-ar-021-management-acceptance) accepted the Spell Foundation implementation and observed Stage A runtime at 95/100. Its initial session left successful Stage B reads and performance with the full workload open.
 
 [SI-T025](reports/SI-TR-025.md) is at REVIEW with a functional stored-stat and owned-infusion HUD, and build-matched serialized configuration for 20 element variants. Historical Shotgun Stage B acceptance and performance measurements are recorded in [SI-AR-023-R01](reports/SI-TR-023-R01.md#si-ar-023-r01-management-acceptance). SI-T025 layout, compatibility and performance require separate runtime validation. Automatic effective stats remain blocked on a safe, fresh, attributable native source. Actual cast-element attribution, combat outcomes and upgrade simulation remain open.
+
+## Current position
+
+Status by charter item on 2026-12-26. SI-T026 to SI-T045 are recorded in [the handoff](HANDOFF.md). **Accepted** means confirmed in game within its stated scope, up to SI-T045 v0.33.0.0. **Candidate** means built and tested offline only ([SI-T046-R02](reports/SI-TR-046-R02.md), [SI-T047](reports/SI-TR-047.md), [SI-T048](reports/SI-TR-048.md), all at REVIEW). **Needs research** means a game source is not yet established ([proposal](research/DISCOVERY_SESSION_PROPOSAL.md)). The roadmap is not complete.
+
+| Charter item | Status | Scope or reason |
+| --- | --- | --- |
+| M01 Mission time, lifecycle clearing | Accepted | Solo only. |
+| M01 Next objective, sequence, boss and wave timing | Needs research | Only the active countdown path is mapped. |
+| M01 Multiplayer timing | Not started | Outside the solo scope. |
+| M02 Max HP and source contact by type | Accepted | Crabling, FleshCrab, Tripod. Snipjaw lacks a runtime witness. |
+| M02 Other types, elites, bosses, other attacks, scaling, resistances, debuffs | Needs research | No verified receiver or source. |
+| M03 Armor reduction, EHP, contact estimate | Accepted | Ordinary contact only. |
+| M03 Hits-to-death | Candidate | SI-T048, same assumptions. |
+| M03 Damage prevented, shields, healing, regeneration, Dodge effects | Needs research | No passive event source is mapped. |
+| M04 Stored base stats, modes, roster | Accepted | |
+| M04 Observed DPS | Candidate | Derived from the recorded-damage counter. |
+| M04 Effective stats, projectile count, caps, theoretical DPS | Needs research | No fresh, attributable native source. |
+| M05 Owned infusion and configured values | Accepted | Configuration, not hit outcomes. |
+| M05 Stacking, application, resistances, realized contribution | Needs research | Not established. |
+| M06 Armor, Max HP, nominal spell gains, elemental identity | Accepted | Conditional; several categories lack a runtime witness. |
+| M06 Exact effective results, caps, DPS change | Needs research | Depends on effective stats. |
+| M07 Recorded damage share | Accepted | Approximate. |
+| M07 Rates, run history, peak, HP lost | Candidate | SI-T047 and SI-T048. |
+| M07 Elemental, prevented and overkill damage | Needs research | No attribution source. |
+| UI compact HUD, detail views, upgrade previews | Accepted | |
+| UI position, scale, visibility, keys, Right layout | Candidate | Needs visual sign-off. |
+| Phase 7 performance | Open | Last passed at SI-T045. Nothing later has been measured. |
+| Pause handling, information density, mathematical breakdowns | Open | Pause and rate behavior is untested in game. Section toggles are a candidate. Breakdowns cover only the armor-only estimate. |
+| Phase 7 compatibility, install and removal, release | Open | Needs the owner's session and decision. Startup cost is deferred. |
+
+SI-T049 (REVIEW, offline) moves the upgrade preview onto the cards and restyles the HUD. See [SI-TR-049](reports/SI-TR-049.md).
+
+SI-T050 (REVIEW, offline) adds the [release tool and guide](RELEASE_GUIDE.md) and maps the owner's handover roadmap item by item. See [SI-TR-050](reports/SI-TR-050.md).

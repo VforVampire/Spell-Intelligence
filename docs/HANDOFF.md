@@ -2,9 +2,9 @@
 
 ## Proje sahibi özeti
 
-Kabul edilmiş son sürüm SI-T045 v0.33.0.0. Steam 27205166 yapısında tek oyunculu doğrulamada görev süresi, düşman ve savunma bilgileri, büyü ve element ayrıntıları, koşullu yükseltme önizlemeleri ve kayıtlı hasar payları gözlemlendi. Üç zorunlu performans eşiği SI-T045 oturumunda geçti. Quick Stats çakışmasını ele alan SI-T046 v0.34.0.0 çevrimdışı incelemeye hazır. Oyun içi sağ yerleşim, performans ve güvenli kaldırma doğrulaması açık.
+Kabul edilmiş son sürüm SI-T045 v0.33.0.0. Steam 27205166 yapısında tek oyunculu doğrulamada görev süresi, düşman ve savunma bilgileri, büyü ve element ayrıntıları, koşullu yükseltme önizlemeleri ve kayıtlı hasar payları gözlemlendi. Üç zorunlu performans eşiği SI-T045 oturumunda geçti. Quick Stats çakışmasını ele alan SI-T046 v0.34.0.0 çevrimdışı incelemeye hazırlandı; güncel aday SI-T048 v0.36.0.0. Oyun içi sağ yerleşim, performans ve güvenli kaldırma doğrulaması açık.
 
-Devir için başlangıç noktası SI-T045 kaynak commit’i ve bu belge. SI-T046 inceleme arşivi ile bekleyen R02 çalışması ayrı durumdadır. Efektif büyü istatistikleri, kesin yükseltme sonuçları, kayan DPS, XP ve bir sonraki görev zamanı ürün kapsamının tamamlanmamış parçalarıdır.
+Devir için başlangıç noktası SI-T045 kaynak commit’i ve bu belge. SI-T046 inceleme arşivi ile bekleyen R02 çalışması ayrı durumdadır. Kayan DPS için SI-T047; savaş özeti, vuruş sayısı ve yerleşim ayarları için SI-T048 çevrimdışı adayları var, oyun içinde doğrulanmadı. Efektif büyü istatistikleri, kesin yükseltme sonuçları, XP ve bir sonraki görev zamanı ürün kapsamının tamamlanmamış parçalarıdır.
 
 ## Start here
 
@@ -15,6 +15,11 @@ Spell Intelligence is a read-only gameplay HUD and diagnostics project for The S
 | Accepted source baseline | `b38d2176421f5439d79cac57ff70d9f867bef076`, SI-T045 v0.33.0.0 | Latest scoped runtime acceptance. Steam build 27205166. |
 | Prior detail baseline | `3a6d88adc0a5b63f17ab1575dc03977df034947d`, SI-T043 v0.32.0.0 | Accepted selectable enemy, spell and element detail views and guarded Tripod evidence. |
 | Review candidate | SI-T046 v0.34.0.0, parent SI-T045 | Right-side preset, startup HUD settings, production preview opt-in, external detail control and bounded estimate-text reuse. Built and tested offline. Candidate files are in the local review archive. |
+| Review candidate | SI-T046-R02 v0.34.2.0 | Reimplemented right-side preset, preview and detail settings and view selector on SI-T045, with regenerated interop pins. Offline only. The SI-T046 archive below was not found on the current machine. [Report](reports/SI-TR-046-R02.md) |
+| Review candidate | SI-T047 v0.35.0.0, on SI-T046-R02 | Observed damage rate, F7/F8/F9 keys and HUD scale, each off by default. Offline only. [Report](reports/SI-TR-047.md) |
+| Review candidate | SI-T050, no plugin change | Release tool, guide and handover-roadmap status. [Report](reports/SI-TR-050.md) |
+| Review candidate | SI-T049 v0.37.0.0, on SI-T048 | Values on upgrade cards and game-styled HUD. Offline tested; installed 2026-12-26, runtime unconfirmed. [Report](reports/SI-TR-049.md) |
+| Review candidate | SI-T048 v0.36.0.0, on SI-T047 | Hits-to-death, combat view, HUD offsets and section toggles. Offline tested; installed 2026-12-26, runtime unconfirmed. [Report](reports/SI-TR-048.md) |
 | Pending research | SI-T024-R02 | Private local work and evidence on a separate older working tree. It has no runtime approval. SI-T024-R03 provides the accepted boundary. |
 | Blocked research | SI-T044 | Objective and XP reader compatibility and lifecycle are unresolved. No feature candidate. |
 
@@ -42,8 +47,8 @@ The source baseline and review candidate have different approval status. Begin r
 | Spell | Guarded owned spell roster and supported stored stat values, modes and infusion. SI-T043 verified seven Talon Slash detail values and modes. Effective Damage and Cast Rate, effective interval, actual projectile count and generalized modifier/cap forecasting remain unresolved. |
 | Element | Twenty pinned configuration variants support configured summaries and qualified offer outcomes. Acid detail and Ice/Acid previews were observed. There is no runtime evidence for every double or mixed case. Owned infusion does not establish cast payload or realized damage. |
 | Offers | Raw inputs and fallback, conditional Armor/Max HP and EHP, supported spell-specific nominal gains and conditional elemental identity. Character Damage and Cast Rate use `B × U / 100` when the sampled spell and reducer agree. Critical inputs are percentage points. Wizard's Edge showed Smg nominal +10 pp with nearby compatible Stage B samples. The evidence is window-level. Other new character categories and recipient-specific cache reuse remain runtime-unverified. |
-| Analytics | Observed spell counters and approximate within-roster shares. Counter decreases and continuity limitations remain recorded. Rolling DPS, elemental damage attribution and prevented damage remain deferred. |
-| Usability | Classic compact HUD, cached offers and Enemy, Spell and Element views. SI-T045 exposed overlap with native Quick Stats. SI-T046 offers a startup-selectable Right layout and a PowerShell view selector. Right layout needs visual sign-off in game. |
+| Analytics | Observed spell counters and approximate within-roster shares. Counter decreases and continuity limitations remain recorded. A recorded-damage rate (SI-T047) and a run summary (SI-T048) are offline, runtime-unverified candidates. Elemental damage attribution and prevented damage remain deferred. |
+| Usability | Classic compact HUD, cached offers and Enemy, Spell and Element views. SI-T045 exposed overlap with native Quick Stats. SI-T046 offers a startup-selectable Right layout and a PowerShell view selector. SI-T048 candidate adds a Combat view, hits, offsets and section toggles. Right layout needs visual sign-off in game. |
 
 [Enemy and detail evidence](reports/SI-TR-043-RUNTIME.md) · [Element configuration](reports/SI-TR-038.md) · [Exact offer and limitation evidence](reports/SI-TR-045.md)
 
@@ -69,7 +74,7 @@ The mandatory gates are p95 ≤ 0.25 ms for aggregate charged acquisition, posit
 - `ProbePlugin.cs` verifies Steam build, native image, metadata, Unity and loader/interop bindings. `ClockProbeComponent.cs` coordinates Unity-thread observations, lifecycles, diagnostics and painting. [Project sources](../src/SpellIntelligence.Probe/)
 - `SpellProbe.cs`, `SpellRosterProvider.cs` and `SpellStoredStats.cs` perform bounded roster sampling. `UpgradeOfferPresentation.cs` combines conditional cards and caches their text. `MissionClockHud.cs`, `HudLayout.cs` and `IntelligenceDetail.cs` own draw layout and optional details. [Project sources](../src/SpellIntelligence.Probe/)
 - The accepted project targets .NET 6 and builds with SDK 10.0.400 using pinned local loader and interop references. Set `DOTNET_GENERATE_ASPNET_CERTIFICATE=false` before any authorized SDK invocation. Provide verified `LoaderCore` and `GameInterop` directories. Build or restore through the approved local feed only. SI-T046 evidence records two matching Release builds and PDB source digests. [Project file](../src/SpellIntelligence.Probe/SpellIntelligence.Probe.csproj) · [Migration and interop provenance](reports/SI-TR-025-R01.md)
-- The offline .NET executable contains 14 suites. The six standard Python tests cover spell-observation and telemetry wiring. SI-T046 additionally tests the controller against a temporary profile. Runtime capture and offline regression answer separate questions. [Tests](../tests/)
+- The offline .NET executable runs all suites. The 11 standard Python tests cover spell observation, telemetry wiring, the view selector and the release tool. Runtime capture and offline regression answer separate questions. [Tests](../tests/)
 
 ## Artifact inventory for the handoff
 
@@ -88,7 +93,7 @@ Keep game assets, loader binaries and generated interop, local logs and screensh
 
 ## First action for the incoming maintainer
 
-1. **Review SI-T046 before further development.** Confirm the exact archived source, build-a files and four pinned game asset fingerprints. Get approval for temporary deployment, rollback and the separate launch. Include the plugin config BepInEx may generate, six diagnostic paths as applicable, the armed detail controls, approved exports and retained historical files in the inventory.
-2. **Run the consolidated solo validation once authorized.** Use `Right` with Quick Stats closed and open, ordinary cards and all three detail selections. Check the native controls and readable overlay on the actual safe area, closed and open sampling, exact timing cohorts, full evidence, and the documented independent expiry paths where naturally observable. Keep naturally absent cases unverified. Preserve failures and avoid repeating a session merely to obtain a passing percentile.
-3. **Close installation and removal gates before personal-use release.** Use closed-process validation, pinned loader and interop, typed config ownership, exact inventory and verified cleanup. Preserve existing user files. Review the mandatory p95 gates and readability in scope. Handle startup, refresh and expanded-panel costs only with bounded, attributable changes.
-4. **Record the release decision and separate deferred research.** Keep effective Damage/Cast Rate, broad forecasting, rolling DPS, XP, future objectives and Snipjaw evidence on their own tracks. SI-T044 should be reopened only with materially new receiver/lifecycle evidence.
+1. **Review SI-T049 and SI-T050 before further development.** Confirm the build hashes in [the latest reports](reports/SI-TR-050.md) and get approval for installation, rollback, settings, telemetry files and the separate launch. The SI-T046 archive steps apply only if that archive is recovered.
+2. **Run the [SI-TR-050 checklist](reports/SI-TR-050.md) once authorized,** with all four detail views. Keep naturally absent cases unverified. Preserve failures and avoid repeating a session merely to obtain a passing percentile.
+3. **Close installation and removal gates before personal-use release.** [The release tool](RELEASE_GUIDE.md) is tested on a fake folder only. Use closed-process validation, pinned loader and interop, typed config ownership, exact inventory and verified cleanup. Preserve existing user files. Review the mandatory p95 gates and readability in scope. Handle startup, refresh and expanded-panel costs only with bounded, attributable changes.
+4. **Record the release decision and separate deferred research.** Keep effective Damage/Cast Rate, broad forecasting, XP, future objectives and Snipjaw evidence on their own tracks. SI-T044 should be reopened only with materially new receiver/lifecycle evidence.

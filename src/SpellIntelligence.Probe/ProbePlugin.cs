@@ -12,7 +12,7 @@ using UnityCore::UnityEngine;
 
 namespace SpellIntelligence;
 
-[BepInPlugin("spellintelligence.clock.probe", "Spell Intelligence", "0.33.0")]
+[BepInPlugin("spellintelligence.clock.probe", "Spell Intelligence", "0.37.0")]
 public sealed class ProbePlugin : BasePlugin
 {
     public override void Load()
@@ -43,15 +43,44 @@ public sealed class ProbePlugin : BasePlugin
             ClockProbeComponent component = AddComponent<ClockProbeComponent>();
             startup?.End(StartupAnchor.AddComponent, add);
             component.Startup = startup;
+            HudPreset preset = Config.Bind("HUD", "Layout", HudPreset.Classic,
+                "Classic (left) or Right. Right leaves the left side to the native Quick Stats panel. Read at game start.").Value;
+            bool previews = Config.Bind("HUD", "UpgradePreviews", false,
+                "Show read-only previews on upgrade cards. Read at game start.").Value;
+            bool details = Config.Bind("HUD", "DetailControl", false,
+                "Let tools/Set-SpellIntelligenceView.ps1 open the detail panels. Read at game start.").Value;
+            float scale = Config.Bind("HUD", "Scale", 1f,
+                "HUD size multiplier from 0.5 to 1.5. Sections that no longer fit are not drawn. Read at game start.").Value;
+            bool keys = Config.Bind("HUD", "Hotkeys", false,
+                "F7 cycles the detail view, F8 the spell slot, F9 hides the HUD. Read at game start.").Value;
+            float offsetX = Config.Bind("HUD", "OffsetX", 0f,
+                "Move the HUD right (negative: left), in HUD units. Kept on screen. Read at game start.").Value;
+            float offsetY = Config.Bind("HUD", "OffsetY", 0f,
+                "Move the HUD down (negative: up), in HUD units. Kept on screen. Read at game start.").Value;
+            HudSections shown = HudSections.None;
+            if (Config.Bind("HUD", "ShowEnemy", true, "Show the enemy section. Read at game start.").Value)
+                shown |= HudSections.Enemy;
+            if (Config.Bind("HUD", "ShowDefense", true, "Show the defense section. Read at game start.").Value)
+                shown |= HudSections.Defense;
+            if (Config.Bind("HUD", "ShowSpells", true, "Show the spell list. Upgrade previews have their own setting. Read at game start.").Value)
+                shown |= HudSections.Spells;
+            bool rate = Config.Bind("HUD", "ObservedDps", false,
+                "Show the recorded-damage change per mission second for each spell. Read at game start.").Value;
+            float panel = Config.Bind("HUD", "PanelOpacity", 0f,
+                "Dark panel behind the HUD with bold headings, from 0 (off) to 1. Read at game start.").Value;
+            bool gameStyle = Config.Bind("HUD", "GameStyle", true,
+                "Draw the HUD with the game's fonts and frame and write values on upgrade cards. Read at game start.").Value;
             long? configure = startup?.Begin(StartupAnchor.Configure);
             component.Configure(Log, telemetry.Hud ? new HudDiagnostics(work) : null, telemetry.Hidden,
                 telemetry.Defense ? work : null,
                 Directory.Exists(catalog) ? catalog : null,
                 Directory.Exists(family) ? family : null, spellEnabled ? spells : null,
                 spellEnabled && File.Exists(Path.Combine(work, SpellDiagnostics.StoredMarker)),
-                File.Exists(Path.Combine(work, UnityUpgradeObservation.Marker)),
-                File.Exists(Path.Combine(work, IntelligenceDetailSwitch.ArmMarker))
-                    ? Path.Combine(work, IntelligenceDetailSwitch.OpenMarker) : null);
+                previews || File.Exists(Path.Combine(work, UnityUpgradeObservation.Marker)),
+                details || File.Exists(Path.Combine(work, IntelligenceDetailSwitch.ArmMarker))
+                    ? Path.Combine(work, IntelligenceDetailSwitch.OpenMarker) : null,
+                preset, scale, keys, rate, shown, offsetX, offsetY, panel,
+                gameStyle);
             startup?.End(StartupAnchor.Configure, configure);
         }
         catch (Exception error)
@@ -80,11 +109,11 @@ public sealed class ProbePlugin : BasePlugin
         Verify(typeof(BasePlugin).Assembly, "46cf1ef802bdf8cb6587fc1e4d98f7af1073a60487b39a64e230e6f6e4c23aec");
         Verify(typeof(BepInPlugin).Assembly, "1d492eeecd40cd4feb7dc35aff7f08839928ac1637d4993bbde0060de36b7e0a");
         Verify(typeof(Il2CppObjectBase).Assembly, "65ab051a681c2c1e52df7596ff738be401aae72cff882ff18241cf54a3ea38a4");
-        Verify(typeof(RunManager).Assembly, "d31239ae34e67d7821aa22e590755fefa469c502e316a8807226cf673d3019f9");
-        Verify(typeof(Il2CppSystem.Object).Assembly, "6d77bf29c9ff5efd8f08cd2e33ec82588b30872d67f63b3cfd47e639071cd38c");
-        Verify(typeof(MonoBehaviour).Assembly, "96739ad95b123c2341b844cbbdc4f2f0ec40f3d3cd6658a1e39e253f1b438dd6");
-        Verify(typeof(UnityImgui::UnityEngine.GUI).Assembly, "9250afda7f27f0f5e1c6b4bca019bb93c0748d01b92b25bbbbf2ecf4f2f2ea01");
-        Verify(typeof(Unity.Netcode.NetworkBehaviour).Assembly, "ffca1db16dcd5c0fb72d7054f8e0f16b7bedefd2ea1c71120f67c37c022663c5");
+        Verify(typeof(RunManager).Assembly, "5f37651a70ec3899d7247544feffde08211ba615688ad698e502ca4f6a7c2b6c");
+        Verify(typeof(Il2CppSystem.Object).Assembly, "85f6e8ddd76ca694cba1f1c37f4deba904a462beaf69147dc3270b397b06e60c");
+        Verify(typeof(MonoBehaviour).Assembly, "13af75b143247ac030f20030172ab048bcf7ff6f181413d967eb835bddea27be");
+        Verify(typeof(UnityImgui::UnityEngine.GUI).Assembly, "45f6bcc19881501f4dd366a136cb40267e4e639f5f0cb73bbc6db7199fdcf5e6");
+        Verify(typeof(Unity.Netcode.NetworkBehaviour).Assembly, "99e3df6510754c61916d2eb1df3166fdb278d4c787133d13cdb9e28654a2d5df");
     }
 
     private static void Verify(Assembly assembly, string expected) => Check(assembly.Location, expected);

@@ -78,6 +78,13 @@ internal static class IntelligenceDetailTests
         display.Clear();
         Check(!display.Active && !display.HasEstimate(0, 100), "closing the panel masks prepared estimates");
 
+        Apply(display);
+        Check(display.Text(0, true)!.EndsWith(" | 4 hits"), "hits follow the highest estimate");
+        display.Apply(100, Clock, Run, Catalog, Defense with { Current = 200 }, Roster, 150, 250);
+        Check(display.Text(0, true)!.EndsWith(" | 1 hit"), "hits change when only current HP drops");
+        display.Apply(100, Clock, Run, Catalog, Defense with { Invulnerable = true }, Roster, 150, 250);
+        Check(display.HasEstimate(0, 100) && !display.Text(0, true)!.Contains(" hit"), "invulnerability hides hits only");
+
         const float A = 112;
         float m = (1f + 0.007f * A) / (1f + 0.016f * A);
         Check(IntelligenceDetailPresentation.Estimate(new(390, 405), A) == new EnemyObservedRange(390f * m, 405f * m),

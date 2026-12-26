@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net6.0</TargetFramework>
-    <Version>0.33.0.0</Version>
+    <Version>0.37.0.0</Version>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <NuGetAudit>false</NuGetAudit>
@@ -21,6 +21,11 @@
     <Reference Include="Runtime" HintPath="$(GameInterop)/Runtime.dll" Private="false" />
     <Reference Include="UnityEngine.CoreModule" HintPath="$(GameInterop)/UnityEngine.CoreModule.dll" Private="false" Aliases="UnityCore" />
     <Reference Include="UnityEngine.IMGUIModule" HintPath="$(GameInterop)/UnityEngine.IMGUIModule.dll" Private="false" Aliases="UnityImgui" />
+    <Reference Include="UnityEngine.TextRenderingModule" HintPath="$(GameInterop)/UnityEngine.TextRenderingModule.dll" Private="false" Aliases="UnityText" />
+    <Reference Include="UnityEngine.UI" HintPath="$(GameInterop)/UnityEngine.UI.dll" Private="false" />
+    <Reference Include="UnityEngine.UIModule" HintPath="$(GameInterop)/UnityEngine.UIModule.dll" Private="false" />
+    <Reference Include="Unity.Localization" HintPath="$(GameInterop)/Unity.Localization.dll" Private="false" />
+    <Reference Include="Unity.TextMeshPro" HintPath="$(GameInterop)/Unity.TextMeshPro.dll" Private="false" />
     <Reference Include="Unity.Netcode.Runtime" HintPath="$(GameInterop)/Unity.Netcode.Runtime.dll" Private="false" />
     <Reference Include="Il2Cppmscorlib" HintPath="$(GameInterop)/Il2Cppmscorlib.dll" Private="false" />
   </ItemGroup>

@@ -8,6 +8,7 @@ internal sealed class UnityUpgradeObservation
 {
     internal const string Marker = "si-t026-upgrade-observation";
     internal UpgradeOfferPresentation Presentation { get; } = new();
+    internal UnityCardText? Cards { get; set; }
     internal bool Faulted { get; private set; }
     internal OfferObservationState State { get; private set; }
     internal long ReadEnd { get; private set; }
@@ -20,6 +21,7 @@ internal sealed class UnityUpgradeObservation
             roster.SceneRun is not RunIdentity active || roster.Owner is not SpellOwnerKey owner)
         {
             Presentation.Clear();
+            Cards?.Clear();
             return;
         }
 
@@ -102,11 +104,33 @@ internal sealed class UnityUpgradeObservation
             }
             Presentation.Apply(roster.Tick, output, owned);
             State = OfferObservationState.Offers;
+            if (Cards is not null)
+            {
+                // A failed stats lookup only removes the card numbers; the offers stay observed.
+                PlayerStats? stats = null;
+                try
+                {
+                    stats = players.TryCast<GameplayPlayerManager>()?.Identities?[0]?.stats;
+                    if (stats is not null && (!UnityDefenseAcquisition.Owned(stats) || stats.OwnerClientId != owner.Owner))
+                        stats = null;
+                }
+                catch (Exception)
+                {
+                    stats = null;
+                }
+                Presentation.OnCards = Cards.Apply(panel, stats, output, pointers, owned);
+            }
         }
         catch (Exception)
         {
             Faulted = true;
             Presentation.Clear();
+        }
+        finally
+        {
+            // Every early return above means the cards no longer belong to a current offer set.
+            if (State != OfferObservationState.Offers)
+                Cards?.Clear();
         }
     }
 

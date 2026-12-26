@@ -30,20 +30,33 @@ public sealed class ClockProbeComponent : MonoBehaviour
     private readonly Func<ClockReading> read = ReadClock;
     private ManualLogSource? log;
     private int unityThread;
+    private HudHotkeys? hotkeys;
+    private bool userHidden;
+    private UnityCardText? cards;
     private bool initialized, stopped, hideHud, renderFault, spellDiagnosticsFault;
 
     public ClockProbeComponent(IntPtr pointer) : base(pointer) { }
 
     internal void Configure(ManualLogSource logger, HudDiagnostics? recorder, bool hidden,
         string? defenseDirectory, string? catalogDirectory, string? familyDirectory,
-        string? spellDirectory, bool readStoredSpells, bool observeUpgrades, string? detailControl)
+        string? spellDirectory, bool readStoredSpells, bool observeUpgrades, string? detailControl, HudPreset preset,
+        float hudScale, bool keys, bool observedRate, HudSections shown, float offsetX, float offsetY, float panelOpacity,
+        bool gameStyle)
     {
         log = logger;
+        hud.Preset = preset;
+        hud.UserScale = hudScale;
+        hud.Shown = shown;
+        hud.Offset = (offsetX, offsetY);
+        hud.PanelOpacity = float.IsFinite(panelOpacity) ? Math.Clamp(panelOpacity, 0, 1) : 0;
         diagnostics = recorder;
         hideHud = hidden;
-        if (detailControl is not null && !hidden)
+        if (keys && !hidden)
+            hotkeys = HudHotkeys.Native();
+        if ((detailControl is not null || keys) && !hidden)
         {
-            intelligenceSwitch = new(detailControl, Stopwatch.Frequency, IntelligenceDetailSwitch.Read);
+            intelligenceSwitch = new(detailControl ?? string.Empty, Stopwatch.Frequency,
+                detailControl is null ? static _ => default : IntelligenceDetailSwitch.Read);
             intelligence = new();
             spellIntelligence = new();
         }
@@ -88,7 +101,14 @@ public sealed class ClockProbeComponent : MonoBehaviour
         }
         try
         {
-            spellProbe = new SpellProbe(spellDirectory, readStoredSpells, observeUpgrades);
+            spellProbe = new SpellProbe(spellDirectory, readStoredSpells, observeUpgrades, observedRate,
+                intelligenceSwitch is not null);
+            if (gameStyle && !hidden)
+            {
+                hud.Skin = new GameSkin(logger.LogInfo);
+                cards = new UnityCardText(logger.LogInfo);
+                spellProbe.UseCards(cards);
+            }
         }
         catch (Exception error)
         {
@@ -124,6 +144,9 @@ public sealed class ClockProbeComponent : MonoBehaviour
                 return;
             }
         }
+
+        if (hotkeys is not null)
+            PollHotkeys();
 
         long now = Stopwatch.GetTimestamp();
         if (!cadence.TryTake(now))
@@ -207,6 +230,28 @@ public sealed class ClockProbeComponent : MonoBehaviour
             PrepareIntelligence(now, snapshot, run);
     }
 
+    private void PollHotkeys()
+    {
+        try
+        {
+            HudKey key = hotkeys!.Poll();
+            if (key == HudKey.Hide)
+                userHidden = !userHidden;
+            else if (key != HudKey.None && intelligenceSwitch is { } control)
+            {
+                control.Set(control.Selection.Next(key, spellProbe?.Owned.Length ?? 0));
+                // Hide the old panel now; the next sample prepares the new one.
+                activeDetail = IntelligenceView.Closed;
+            }
+        }
+        catch (Exception error)
+        {
+            hotkeys = null;
+            userHidden = false;
+            log?.LogError($"HUD hotkeys disabled ({error.GetType().Name}).");
+        }
+    }
+
     private void PrepareIntelligence(long now, ClockSnapshot clock, RunIdentity? run)
     {
         bool measure = diagnostics is not null;
@@ -233,6 +278,12 @@ public sealed class ClockProbeComponent : MonoBehaviour
                             spell?.Snapshot ?? default, ownerAge, clockAge);
                         intelligence.CacheBlock(now);
                         hud.PrepareIntelligence(intelligence, now);
+                    }
+                    else if (selection.View == IntelligenceView.Combat)
+                    {
+                        intelligence!.Clear();
+                        spellIntelligence!.Clear();
+                        hud.PrepareCombat(spell?.Combat?.Text());
                     }
                     else
                     {
@@ -275,6 +326,8 @@ public sealed class ClockProbeComponent : MonoBehaviour
         {
             if (visible == IntelligenceView.Enemy)
                 hud.DrawIntelligence(layout, intelligence!, now);
+            else if (visible == IntelligenceView.Combat)
+                hud.DrawCombat(layout);
             else
                 hud.DrawIntelligence(layout, spellIntelligence!, visible, now);
         }
@@ -336,9 +389,15 @@ public sealed class ClockProbeComponent : MonoBehaviour
         if (profiler is not null && Environment.CurrentManagedThreadId == unityThread && profiler.Needs(StartupAnchor.FirstOnGui))
             profiler.Record(StartupAnchor.FirstOnGui, Stopwatch.GetTimestamp(), 0);
 
-        if (log is null || stopped || hideHud || renderFault || presentation.Text is not string text ||
-            Environment.CurrentManagedThreadId != unityThread)
+        if (Environment.CurrentManagedThreadId != unityThread)
             return;
+        if (cards is not null)
+            cards.Visible = !userHidden && !renderFault;
+        if (log is null || stopped || hideHud || userHidden || renderFault || presentation.Text is not string text)
+        {
+            hud.Skin?.Hide();
+            return;
+        }
 
         try
         {
@@ -350,6 +409,7 @@ public sealed class ClockProbeComponent : MonoBehaviour
                 profiler!.Record(StartupAnchor.FirstEligibleEvent, gateBegin, gateEnd - gateBegin);
             if (!repaint)
                 return;
+            hud.Skin?.Begin();
 
             if (!profileGate)
             {
@@ -395,6 +455,12 @@ public sealed class ClockProbeComponent : MonoBehaviour
         {
             renderFault = true;
             log.LogError($"Spell Intelligence HUD hidden after a rendering error ({error.GetType().Name}).");
+        }
+        finally
+        {
+            // Non-repaint events return before Begin, so only a repaint may retire unused slots.
+            if (Event.current?.type == EventType.Repaint)
+                hud.Skin?.End();
         }
     }
 

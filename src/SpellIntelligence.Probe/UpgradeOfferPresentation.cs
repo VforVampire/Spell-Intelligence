@@ -103,6 +103,8 @@ internal sealed class UpgradeOfferPresentation
         Count = offers.Length;
     }
 
+    internal bool OnCards { get; set; }
+
     internal void UpdateProjection(in SpellRosterSnapshot roster, in DefenseSnapshot defense,
         SpellStatBatch status = SpellStatBatch.Disabled, int? type = null, ReadOnlySpan<StoredSpellStat> stats = default,
         ReadOnlySpan<OwnedSpell> owned = default)
@@ -328,7 +330,7 @@ internal sealed class UpgradeOfferPresentation
     private static string? PublicStatName(int id) => id switch
     {
         0 => "Damage", 1 => "Range", 2 => "Cast rate", 4 => "Lifetime", 6 => "Size",
-        7 => "Move Speed", 8 => "Max HP", 9 => "Luck", 12 => "Critical Chance",
+        7 => "Move Speed", 8 => "Max HP", 9 => "Luck", 11 => "Mana Pull", 12 => "Critical Chance",
         13 => "Critical Damage", 14 => "Armor", 15 => "Dodge", 16 => "Health Regeneration",
         _ => null
     };

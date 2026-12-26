@@ -114,6 +114,23 @@ internal static class CombinedHudTests
                 layout.Y + HudLayout.DetailBottom * scale <= 30 + height &&
                 layout.X + (HudLayout.DetailWidth + 12) * scale <= 20 + width, "safe-area fit and scale");
         }
+        foreach (var (width, height) in new (float, float)[]
+            { (1280, 720), (1920, 1080), (2560, 1440), (3440, 1440), (800, 300), (340, 360), (230, 140) })
+        {
+            bool laid = HudLayout.TryCreate(20, 30, width, height, 5, out var classic);
+            laid &= HudLayout.TryCreate(20, 30, width, height, 5, out var side, HudPreset.Right);
+            float s = side.Scale;
+            float columns = side.ShowSpells ? HudLayout.SpellOffset + HudLayout.SpellWidth
+                : side.ShowDetails ? HudLayout.DetailWidth + 12 : side.MissionWidth / s;
+            float bottom = side.ShowSpells ? HudLayout.SpellBottom
+                : side.ShowIntelligence ? HudLayout.IntelligenceBottom : side.ShowDetails ? HudLayout.DetailBottom : 0;
+            Check(laid && Math.Abs(side.X + columns * s - (20 + width - 12 * s)) < 0.01f && side.X >= 20 &&
+                side.Y + bottom * s <= 30 + height && side.Y > classic.Y, "right preset stays inside the safe area");
+            Check(!side.ShowSpells || side.OfferOffset == HudLayout.SpellOffset, "right offers share the spell column");
+            Check(classic.X == 20 + 12 * classic.Scale && classic.Y == 30 + 58 * classic.Scale &&
+                classic.OfferOffset == width / classic.Scale - HudLayout.SpellWidth - 24, "classic preset unchanged");
+        }
+
         Check(HudLayout.TryCreate(0, 0, 230, 140, 5, out var compact) && !compact.ShowDetails,
             "limited safe area preserves the mission clock");
         Check(!HudLayout.TryCreate(0, 0, 140, 90, 5, out _), "very small safe area suppresses drawing");

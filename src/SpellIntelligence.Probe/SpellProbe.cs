@@ -11,9 +11,16 @@ internal sealed class SpellProbe
     private readonly SampleCadence cadence = new((Stopwatch.Frequency + 1) / 2);
     private long? previous;
     private bool exportFault;
+    private ObservedDamageRate? rate;
+    internal CombatSummary? Combat { get; private set; }
     private readonly UnityUpgradeObservation? upgrades;
     private readonly ArmorTransitionObservation? armorTransitions;
     internal UpgradeOfferPresentation? Offers => upgrades?.Presentation;
+    internal void UseCards(UnityCardText cards)
+    {
+        if (upgrades is not null)
+            upgrades.Cards = cards;
+    }
     internal SpellHudPresentation Presentation { get; } = new();
     internal SpellRosterSnapshot Snapshot => roster.Snapshot;
     internal ReadOnlySpan<OwnedSpell> Owned => roster.Rows;
@@ -22,9 +29,16 @@ internal sealed class SpellProbe
     internal ReadOnlySpan<StoredSpellStat> DetailStats => stored.Rows;
     internal bool Measuring => diagnostics is not null && !exportFault;
 
-    internal SpellProbe(string? directory, bool exportStored, bool observeUpgrades)
+    internal SpellProbe(string? directory, bool exportStored, bool observeUpgrades,
+        bool observedRate = false, bool combat = false)
     {
         this.exportStored = exportStored;
+        if (observedRate || combat)
+            rate = new();
+        if (observedRate)
+            Presentation.Rate = rate;
+        if (combat)
+            Combat = new();
         if (observeUpgrades)
             upgrades = new();
         if (directory is not null)
@@ -99,6 +113,28 @@ internal sealed class SpellProbe
         long statBytes = measure ? GC.GetAllocatedBytesForCurrentThread() : 0;
         Presentation.Apply(roster.Snapshot, roster.Rows, stored.Status, stored.Type, stored.Rows, stored.RecordedDamage,
             prepareBlock: upgrades?.State != OfferObservationState.Offers);
+        try
+        {
+            rate?.Observe(roster.Snapshot, roster.Rows, stored.Type, stored.RecordedDamage, clock.Seconds);
+        }
+        catch (Exception)
+        {
+            Presentation.Rate = rate = null;
+        }
+        try
+        {
+            if (Combat is { } summary)
+            {
+                summary.Enter(active);
+                if (active is not null && roster.Snapshot.Status == SpellReadStatus.Available)
+                    summary.Damage(stored.Type, stored.RecordedDamage, clock.Seconds, rate?.Total);
+                summary.Health(defense);
+            }
+        }
+        catch (Exception)
+        {
+            Combat = null;
+        }
         long projected = measure ? Stopwatch.GetTimestamp() : 0;
         long projectedBytes = measure ? GC.GetAllocatedBytesForCurrentThread() : 0;
         Offers?.UpdateProjection(roster.Snapshot, defense, stored.Status, stored.Type, stored.Rows, roster.Rows);

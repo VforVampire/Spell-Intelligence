@@ -29,7 +29,7 @@ internal sealed class SpellHudPresentation
     private record struct Detail(long? Tick, float? Damage, float? Rate, float? Size,
         float? RecordedDamage, DamageLabel? Label, string? Text, int? ShareTenths, string? ShareText);
 
-    private readonly record struct DamageLabel(int Tenths, int Unit)
+    internal readonly record struct DamageLabel(int Tenths, int Unit)
     {
         internal static DamageLabel From(float value)
         {
@@ -54,6 +54,7 @@ internal sealed class SpellHudPresentation
         };
     }
 
+    internal ObservedDamageRate? Rate { get; set; }
     internal int Count => count;
     internal string Empty => knownRoster ? "No owned spells" : "Spell roster unavailable";
     internal string Configuration => count > 0 ? ElementIntelligence.ConfigurationLine(owned[0].Element) : "";
@@ -89,6 +90,7 @@ internal sealed class SpellHudPresentation
         blockReady = false;
         RecordedDamageDelta = null;
         Array.Clear(details);
+        Rate?.Clear();
     }
 
     internal void Apply(SpellRosterSnapshot roster, ReadOnlySpan<OwnedSpell> spells, SpellStatBatch status,
