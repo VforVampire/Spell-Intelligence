@@ -1,5 +1,7 @@
 # Spell Intelligence
 
+[Project handoff and current baseline](docs/HANDOFF.md)
+
 Spell Intelligence is a read-only gameplay intelligence project for The Spell Brigade on Windows and Steam. The elapsed mission clock HUD has been accepted for the tested solo scope on build 27031902 at 1920×1080.
 
 - [Canonical project charter](docs/PROJECT_CHARTER.md)
